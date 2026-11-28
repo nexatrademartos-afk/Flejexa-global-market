@@ -1,3 +1,4 @@
+
 import { BRAND } from "@/lib/brand";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -179,6 +180,7 @@ function CustomerDashboard() {
   const [showIdInfo, setShowIdInfo] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
 const [copyError, setCopyError] = useState("");
+  
 async function handleCopyCustomerId() {
   if (!customerCode) return;
 
