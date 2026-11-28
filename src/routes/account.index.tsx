@@ -269,67 +269,83 @@ async function handleCopyCustomerId() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-4 pb-8 sm:space-y-5 sm:py-6">
-      <section className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-display text-xl font-bold tracking-tight sm:text-2xl">
-            {loading ? "Welcome back" : `Welcome back, ${firstName}`}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">Your account, all in one place.</p>
-        </div>
+    
+<section className="surface rounded-2xl border border-gold/40 px-4 py-4 sm:px-5 sm:py-5">
+  <div className="min-w-0">
+    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
+      WELCOME BACK
+    </p>
 
-        <span
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-gold/50 bg-gold-soft"
-          aria-label="Signed-in customer"
-          title="Signed-in customer"
-        >
-          <UserRound className="h-5 w-5 text-gold" />
-        </span>
-      </section>
+    <h1 className="mt-1 font-display text-2xl font-bold tracking-tight sm:text-3xl">
+      {loading ? "..." : firstName}
+    </h1>
+  </div>
 
-      <section className="surface rounded-2xl border border-gold/40 px-3 py-3 sm:px-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-muted-foreground">Your NEXA Customer ID</p>
+  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-3">
+    <div className="min-w-0 flex-1">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        YOUR FJX CUSTOMER ID
+      </p>
 
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <p className="break-all font-mono text-base font-bold tracking-wide sm:text-lg">
-                {loading ? "Loading..." : customerCode || "ID unavailable"}
-              </p>
+      <p className="mt-1 break-all font-mono text-base font-bold tracking-wide sm:text-lg">
+        {loading ? "Loading..." : customerCode || "ID unavailable"}
+      </p>
+    </div>
 
-              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-muted-foreground">
-                <ShieldCheck className="h-4 w-4 text-gold" aria-hidden="true" />
-                Signed in
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            aria-label="About your NEXA Customer ID"
-            aria-expanded={showIdInfo}
-            aria-controls="customer-id-information"
-            title="About your ID"
-            onClick={() => setShowIdInfo((current) => !current)}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gold/40 text-gold transition-colors hover:bg-gold-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-          >
-            {showIdInfo ? (
-              <X className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <CircleHelp className="h-5 w-5" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-
-        {showIdInfo && (
-          <p
-            id="customer-id-information"
-            className="mt-3 rounded-xl bg-muted/50 p-3 text-sm leading-5 text-muted-foreground"
-          >
-            Your NEXA Customer ID identifies your customer account when you contact support. Keep
-            your sign-in details private. Your ID is not your password or a payment credential.
-          </p>
+    <div className="flex shrink-0 items-center gap-2">
+      <button
+        type="button"
+        onClick={() => void handleCopyCustomerId()}
+        disabled={loading || !customerCode}
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gold/40 px-3 text-xs font-semibold text-gold transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {copiedId ? (
+          <Check className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Copy className="h-4 w-4" aria-hidden="true" />
         )}
-      </section>
+        {copiedId ? "Copied" : "Copy"}
+      </button>
+
+      <button
+        type="button"
+        aria-label="About your FJX Customer ID"
+        aria-expanded={showIdInfo}
+        aria-controls="customer-id-information"
+        title="About your ID"
+        onClick={() => setShowIdInfo((current) => !current)}
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gold/40 text-gold transition-colors hover:bg-gold-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+      >
+        {showIdInfo ? (
+          <X className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <CircleHelp className="h-5 w-5" aria-hidden="true" />
+        )}
+      </button>
+    </div>
+  </div>
+
+  <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+    <ShieldCheck className="h-4 w-4 text-gold" aria-hidden="true" />
+    Signed in
+  </span>
+
+  {copyError && (
+    <p role="alert" className="mt-2 text-xs text-red-500">
+      {copyError}
+    </p>
+  )}
+
+  {showIdInfo && (
+    <p
+      id="customer-id-information"
+      className="mt-3 rounded-xl bg-muted/50 p-3 text-sm leading-5 text-muted-foreground"
+    >
+      Your FJX Customer ID identifies your customer account when you contact support. Keep
+      your sign-in details private. Your ID is not your password or a payment credential.
+    </p>
+  )}
+</section>
 
       {error && (
         <p role="alert" className="rounded-xl border border-red-500/40 p-3 text-sm text-red-500">
