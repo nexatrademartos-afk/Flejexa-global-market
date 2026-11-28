@@ -425,10 +425,8 @@ async function handleCopyCustomerId() {
         {filteredServices.length === 0 && (
           <div className="surface rounded-xl p-5 text-center">
             <h3 className="font-semibold text-foreground">
-              <Link to="/account/secure-access" className="text-foreground no-underline hover:no-underline">
-                No matching services
-              </Link>
-            </h3>
+  No matching services
+</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               Try another search term to find a service.
             </p>
