@@ -211,14 +211,12 @@ async function handleCopyCustomerId() {
 
         const user = authData.user;
 
-        if (!user) {
-          if (active) {
-            setError("Please sign in again to view your account.");
-          }
-          }
-          return;
-        }
-
+   if (!user) {
+  if (active) {
+    setError("Please sign in again to view your account.");
+  }
+  return;
+   }
         const metadataName =
           typeof user.user_metadata?.full_name === "string"
             ? user.user_metadata.full_name.trim()
