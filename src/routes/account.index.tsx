@@ -272,15 +272,20 @@ async function handleCopyCustomerId() {
     <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-4 pb-8 sm:space-y-5 sm:py-6">
     
 <section className="w-full px-1 py-2 sm:px-2">
-  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-    <p className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-300 sm:text-base">
-      WELCOME BACK
-    </p>
+<div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+  <p className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-300 sm:text-base">
+    WELCOME BACK
+  </p>
 
-    <h1 className="font-display text-[1.9rem] font-bold tracking-tight text-gold sm:text-[2.85rem]">
-      {loading ? "..." : firstName}
-    </h1>
-  </div>
+  <span className="text-sm font-medium text-slate-400 sm:text-base">
+    |
+  </span>
+
+  <h1 className="bg-gradient-to-r from-gold via-[#e6d6ad] to-slate-300 bg-clip-text font-display text-[15px] font-extrabold tracking-tight text-transparent sm:text-[17px]">
+    {loading ? "..." : firstName}
+  </h1>
+</div>
+  
 
   <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border/70 pt-3">
     <div className="min-w-0 flex-1">
