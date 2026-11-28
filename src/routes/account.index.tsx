@@ -1,4 +1,3 @@
-
 import { BRAND } from "@/lib/brand";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -180,6 +179,24 @@ function CustomerDashboard() {
   const [showIdInfo, setShowIdInfo] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
 const [copyError, setCopyError] = useState("");
+async function handleCopyCustomerId() {
+  if (!customerCode) return;
+
+  try {
+    await navigator.clipboard.writeText(customerCode);
+    setCopiedId(true);
+    setCopyError("");
+
+    window.setTimeout(() => {
+      setCopiedId(false);
+    }, 2000);
+  } catch {
+    setCopiedId(false);
+    setCopyError(
+      "Unable to copy your ID. Please select and copy it manually.",
+    );
+  }
+}
 
   useEffect(() => {
     let active = true;
@@ -196,21 +213,6 @@ const [copyError, setCopyError] = useState("");
           if (active) {
             setError("Please sign in again to view your account.");
           }
-          async function handleCopyCustomerId() {
-  if (!customerCode) return;
-
-  try {
-    await navigator.clipboard.writeText(customerCode);
-    setCopiedId(true);
-    setCopyError("");
-
-    window.setTimeout(() => {
-      setCopiedId(false);
-    }, 2000);
-  } catch {
-    setCopiedId(false);
-    setCopyError("Unable to copy your ID. Please select and copy it manually.");
-  }
           }
           return;
         }
