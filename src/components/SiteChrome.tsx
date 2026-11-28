@@ -781,8 +781,8 @@ export function MobileTabBar() {
 }
 
 export function SiteFooter() {
+  const { signedIn, sessionReady } = useCustomerSession();
   const currentYear = new Date().getFullYear();
-
   const socialLinks = [
     {
       name: "WhatsApp",
@@ -840,17 +840,29 @@ export function SiteFooter() {
             </p>
           </div>
 
-          <div className="w-full border-t border-gold/20 pt-4">
-            <p className="flex items-baseline justify-center gap-1.5">
-              <span className="text-xs font-medium text-slate-400">
-                Powered by
-              </span>
-              <span className="text-base font-extrabold tracking-wide text-gold">
-                {BRAND.poweredBy}
-              </span>
-            </p>
+<div className="w-full border-t border-gold/20 pt-4">
+  <p className="flex items-baseline justify-center gap-1.5">
+    <span className="text-xs font-medium text-slate-400">
+      Powered by
+    </span>
+
+    {sessionReady && signedIn ? (
+      <Link
+        to="/account/secure-access"
+        aria-label="Open TJC-OS secure access"
+        title="TJC-OS Secure Access"
+        className="text-base font-extrabold tracking-wide text-gold transition-colors hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+      >
+        {BRAND.poweredBy}
+      </Link>
+    ) : (
+      <span className="text-base font-extrabold tracking-wide text-gold">
+        {BRAND.poweredBy}
+      </span>
+    )}
+  </p>
+  </div>
           </div>
-        </div>
       </div>
     </footer>
   );
