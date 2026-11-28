@@ -5,8 +5,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   Bell,
+  Check,
   CircleHelp,
   Compass,
+  Copy,
   Gift,
   Heart,
   MapPin,
@@ -176,6 +178,8 @@ function CustomerDashboard() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [showIdInfo, setShowIdInfo] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
+const [copyError, setCopyError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -191,6 +195,22 @@ function CustomerDashboard() {
         if (!user) {
           if (active) {
             setError("Please sign in again to view your account.");
+          }
+          async function handleCopyCustomerId() {
+  if (!customerCode) return;
+
+  try {
+    await navigator.clipboard.writeText(customerCode);
+    setCopiedId(true);
+    setCopyError("");
+
+    window.setTimeout(() => {
+      setCopiedId(false);
+    }, 2000);
+  } catch {
+    setCopiedId(false);
+    setCopyError("Unable to copy your ID. Please select and copy it manually.");
+  }
           }
           return;
         }
