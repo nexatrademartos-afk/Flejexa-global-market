@@ -254,6 +254,7 @@ async function handleCopyCustomerId() {
   }, []);
 
   const firstName = fullName.trim().split(/\s+/)[0] || "there";
+  const customerCodeParts = customerCode.match(/^(.*?)(\d+)$/);
 
   const filteredServices = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -270,25 +271,38 @@ async function handleCopyCustomerId() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-4 pb-8 sm:space-y-5 sm:py-6">
     
-<section className="surface rounded-2xl border border-gold/40 px-4 py-4 sm:px-5 sm:py-5">
-  <div className="min-w-0">
-    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
+<section className="w-full px-1 py-2 sm:px-2">
+  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <p className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-300 sm:text-base">
       WELCOME BACK
     </p>
 
-    <h1 className="mt-1 font-display text-2xl font-bold tracking-tight sm:text-3xl">
+    <h1 className="font-display text-[1.9rem] font-bold tracking-tight text-gold sm:text-[2.85rem]">
       {loading ? "..." : firstName}
     </h1>
   </div>
 
-  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-3">
+  <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border/70 pt-3">
     <div className="min-w-0 flex-1">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-300 sm:text-xs">
         YOUR FJX CUSTOMER ID
       </p>
 
-      <p className="mt-1 break-all font-mono text-base font-bold tracking-wide sm:text-lg">
-        {loading ? "Loading..." : customerCode || "ID unavailable"}
+      <p className="mt-1 break-all font-mono text-sm font-bold tracking-wide sm:text-base">
+        {loading ? (
+          <span className="text-slate-300">Loading...</span>
+        ) : customerCode ? (
+          customerCodeParts ? (
+            <>
+              <span className="text-slate-300">{customerCodeParts[1]}</span>
+              <span className="text-gold">{customerCodeParts[2]}</span>
+            </>
+          ) : (
+            <span className="text-slate-300">{customerCode}</span>
+          )
+        ) : (
+          <span className="text-slate-300">ID unavailable</span>
+        )}
       </p>
     </div>
 
@@ -297,7 +311,11 @@ async function handleCopyCustomerId() {
         type="button"
         onClick={() => void handleCopyCustomerId()}
         disabled={loading || !customerCode}
-        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gold/40 px-3 text-xs font-semibold text-gold transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-50"
+        className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+          copiedId
+            ? "border-gold text-gold"
+            : "border-slate-400/50 text-slate-300"
+        }`}
       >
         {copiedId ? (
           <Check className="h-4 w-4" aria-hidden="true" />
@@ -314,7 +332,11 @@ async function handleCopyCustomerId() {
         aria-controls="customer-id-information"
         title="About your ID"
         onClick={() => setShowIdInfo((current) => !current)}
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gold/40 text-gold transition-colors hover:bg-gold-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+        className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+          showIdInfo
+            ? "border-gold text-gold"
+            : "border-slate-400/50 text-slate-300"
+        }`}
       >
         {showIdInfo ? (
           <X className="h-4 w-4" aria-hidden="true" />
@@ -346,6 +368,7 @@ async function handleCopyCustomerId() {
     </p>
   )}
 </section>
+
 
       {error && (
         <p role="alert" className="rounded-xl border border-red-500/40 p-3 text-sm text-red-500">
