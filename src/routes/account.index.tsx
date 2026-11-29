@@ -37,18 +37,14 @@ export type Service = {
   description?: string;
   to:
     | "/shop"
-    | "/account/orders"
-    | "/account/cart"
     | "/account/wishlist"
     | "/account/profile"
-    | "/account/addresses"
-    | "/account/rewards"
-    | "/account/notifications"
     | "/account/returns"
-    | "/account/settings"
     | "/account/applications"
+    | "/account/orders"
+    | "/account/delivery"
     | "/account/wallet"
-    | "/account/delivery";
+    | "/account/rewards";
   icon: typeof ShoppingBag;
   available: boolean;
 };
@@ -62,94 +58,59 @@ export const SERVICES: Service[] = [
     available: true,
   },
   {
-    title: "My Cart",
-    description: "View and adjust items in your cart",
-    to: "/account/cart",
-    icon: ShoppingBag,
-    available: true,
-  },
-  {
-    title: "Shopping & Savings",
-    description: "Your saved items and wishlist",
-    to: "/account/wishlist",
-    icon: Heart,
-    available: true,
-  },
-  {
-    title: "My Profile",
-    description: "Manage personal details and contact info",
-    to: "/account/profile",
-    icon: UserRound,
-    available: true,
-  },
-  {
-    title: "Delivery Addresses",
-    description: "Manage saved shipping addresses",
-    to: "/account/addresses",
-    icon: MapPin,
-    available: true,
-  },
-  {
-    title: "Security & Privacy",
-    description: "Password reset and account preferences",
-    to: "/account/settings",
-    icon: ShieldCheck,
-    available: true,
-  },
-  {
-    title: "Help & Support",
-    description: "Customer service and WhatsApp enquiries",
-    to: "/account/returns",
-    icon: CircleHelp,
-    available: true,
-  },
-  {
-    title: "Role Applications",
-    description: "Apply for Partner and Delivery roles",
-    to: "/account/applications",
-    icon: Compass,
+    title: `${BRAND.shortName} Wallet`,
+    description: "Wallet balance, deposits and financial activity",
+    to: "/account/wallet",
+    icon: Wallet,
     available: true,
   },
   {
     title: "My Orders",
-    description: "Order history and status",
+    description: "View your purchases, order history and status",
     to: "/account/orders",
     icon: Package,
     available: true,
   },
   {
     title: "Delivery Centre",
-    description: "Courier progress, secure handover and receipt confirmation",
+    description: "Manage deliveries, receipt confirmation and saved addresses",
     to: "/account/delivery",
     icon: Truck,
     available: true,
   },
   {
-    title: `${BRAND.shortName} Wallet`,
-    description: "Wallet overview, deposits and financial activity",
-    to: "/account/wallet",
-    icon: Wallet,
+    title: "My Profile",
+    description: "Manage personal details and contact information",
+    to: "/account/profile",
+    icon: UserRound,
     available: true,
   },
   {
-    title: "Q Points",
-    description: "Earn and redeem loyalty points",
+    title: "Saved Items",
+    description: "View your saved products and wishlist",
+    to: "/account/wishlist",
+    icon: Heart,
+    available: true,
+  },
+  {
+    title: "Rewards & Offers",
+    description: "Q Points, promotional coupons and rewards",
     to: "/account/rewards",
     icon: Gift,
     available: true,
   },
   {
-    title: "Coupons",
-    description: "Discounts and promotional vouchers",
-    to: "/account/rewards",
-    icon: TicketPercent,
+    title: "Help & Support",
+    description: "Get assistance and manage support requests",
+    to: "/account/returns",
+    icon: CircleHelp,
     available: true,
   },
   {
-    title: "Notifications",
-    description: "Account alerts and order updates",
-    to: "/account/notifications",
-    icon: Bell,
+    title: "Role Applications",
+    description: "Apply for Partner and Delivery opportunities",
+    to: "/account/applications",
+    icon: Compass,
     available: true,
   },
 ];
