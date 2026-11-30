@@ -5,20 +5,30 @@ import { startNexaLoginEvent } from "@/components/NexaIdentityAnnouncement";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+type RegistrationType = "customer" | "employer" | "job_seeker";
+type EmployerKind = "individual" | "organisation";
 export function AuthForm({
   title,
   cta,
   footer,
   note,
   withName,
+  registrationType = "customer",
 }: {
   title: string;
   cta: string;
   footer: ReactNode;
   note?: string;
   withName?: boolean;
+  registrationType?: RegistrationType;
 }) {
   const [fullName, setFullName] = useState("");
+    const [employerKind, setEmployerKind] =
+    useState<EmployerKind>("individual");
+  const [legalName, setLegalName] = useState("");
+  const [legalType, setLegalType] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [registrationNumber, setRegistrationNumber] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -48,6 +58,19 @@ export function AuthForm({
       return;
     }
 
+        if (
+      withName &&
+      registrationType === "employer" &&
+      employerKind === "organisation"
+    ) {
+      if (legalName.trim().length < 2 || !legalType) {
+        setError(
+          "Please provide your organisation's legal name and legal type.",
+        );
+        return;
+      }
+        }
+    
     if (withName && password !== confirmPassword) {
       setError("Your passwords do not match. Please check both fields.");
       return;
@@ -58,12 +81,16 @@ export function AuthForm({
       return;
     }
 
-    if (withName && (!policyEvidence || policyEvidence.length === 0)) {
+       if (
+      withName &&
+      registrationType === "customer" &&
+      (!policyEvidence || policyEvidence.length === 0)
+    ) {
       setError(
         "Please review and acknowledge all required policies before creating your account.",
       );
       return;
-    }
+       }
 
     setLoading(true);
     setMessage(
@@ -78,9 +105,33 @@ export function AuthForm({
           email: normalizedEmail,
           password,
           options: {
-            data: {
+                        data: {
               full_name: fullName.trim(),
-              policy_acceptance: policyEvidence,
+
+              ...(registrationType === "customer"
+                ? {
+                    policy_acceptance: policyEvidence,
+                  }
+                : {
+                    registration_type: registrationType,
+
+                    ...(registrationType === "employer"
+                      ? {
+                          employer_kind: employerKind,
+
+                          ...(employerKind === "organisation"
+                            ? {
+                                legal_name: legalName.trim(),
+                                legal_type: legalType,
+                                display_name: displayName.trim() || null,
+                                registration_number:
+                                  registrationNumber.trim() || null,
+                                country_iso2: "ZA",
+                              }
+                            : {}),
+                        }
+                      : {}),
+                  }),
             },
           },
         });
@@ -89,7 +140,11 @@ export function AuthForm({
 
         if (data.session) {
           startNexaLoginEvent();
-          window.location.assign("/account");
+                    window.location.assign(
+            registrationType === "customer"
+              ? "/account"
+              : "/workforce-registration-received",
+          );
           return;
         }
 
@@ -233,6 +288,93 @@ export function AuthForm({
           </label>
         )}
 
+                {withName && registrationType === "employer" && (
+          <div className="space-y-4 rounded-xl border p-4">
+            <h2 className="font-semibold">Employer information</h2>
+
+            <label className="block text-sm font-medium">
+              Employer type
+              <select
+                className="field mt-1"
+                value={employerKind}
+                onChange={(event) =>
+                  setEmployerKind(event.target.value as EmployerKind)
+                }
+                disabled={loading}
+              >
+                <option value="individual">Individual employer</option>
+                <option value="organisation">Business or organisation</option>
+              </select>
+            </label>
+
+            {employerKind === "organisation" && (
+              <>
+                <label className="block text-sm font-medium">
+                  Legal organisation name
+                  <input
+                    className="field mt-1"
+                    value={legalName}
+                    onChange={(event) => setLegalName(event.target.value)}
+                    required
+                    maxLength={200}
+                    disabled={loading}
+                  />
+                </label>
+
+                <label className="block text-sm font-medium">
+                  Legal organisation type
+                  <select
+                    className="field mt-1"
+                    value={legalType}
+                    onChange={(event) => setLegalType(event.target.value)}
+                    required
+                    disabled={loading}
+                  >
+                    <option value="">Select legal type</option>
+                    <option value="sole_proprietor">Sole proprietor</option>
+                    <option value="partnership">Partnership</option>
+                    <option value="private_company">Private company</option>
+                    <option value="public_company">Public company</option>
+                    <option value="personal_liability_company">
+                      Personal liability company
+                    </option>
+                    <option value="non_profit_company">
+                      Non-profit company
+                    </option>
+                    <option value="trust">Trust</option>
+                    <option value="cooperative">Cooperative</option>
+                    <option value="other">Other</option>
+                  </select>
+                </label>
+
+                <label className="block text-sm font-medium">
+                  Trading name (optional)
+                  <input
+                    className="field mt-1"
+                    value={displayName}
+                    onChange={(event) => setDisplayName(event.target.value)}
+                    maxLength={200}
+                    disabled={loading}
+                  />
+                </label>
+
+                <label className="block text-sm font-medium">
+                  Registration number (optional)
+                  <input
+                    className="field mt-1"
+                    value={registrationNumber}
+                    onChange={(event) =>
+                      setRegistrationNumber(event.target.value)
+                    }
+                    maxLength={100}
+                    disabled={loading}
+                  />
+                </label>
+              </>
+            )}
+          </div>
+        )}
+
         <label className="block text-sm font-medium">
           Email address
           <input
@@ -339,12 +481,21 @@ export function AuthForm({
           </div>
         )}
 
-        {withName && (
+              {withName && registrationType === "customer" && (
           <PolicyConsent
             context="customer-registration"
             onChange={setPolicyEvidence}
             disabled={loading}
           />
+        )}
+
+        {withName && registrationType !== "customer" && (
+          <p className="rounded-lg border p-3 text-xs leading-5 text-muted-foreground">
+            This registration creates an initial workforce profile only.
+            It is not an employment offer, job placement or confirmation
+            of an assignment. Workforce-specific terms and privacy
+            requirements must be completed before operational onboarding.
+          </p>
         )}
 
         {error && (
