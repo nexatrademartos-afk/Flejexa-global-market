@@ -1,16 +1,23 @@
 
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import {
+  createFileRoute,
+  Link,
+  useNavigate,
+} from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
+import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
+import { BRAND, brandPageTitle } from "@/lib/brand";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       {
-        title: "Welcome to FleJexa Global Market",
+        title: brandPageTitle("Welcome"),
       },
       {
         name: "description",
-        content:
-          "Shop with FleJexa, explore work opportunities, or register as an employer looking for workers.",
+        content: `${BRAND.name} brings shopping, work opportunities and workforce services together.`,
       },
     ],
   }),
@@ -18,11 +25,100 @@ export const Route = createFileRoute("/")({
 });
 
 function FleJexaWelcomePage() {
+  const navigate = useNavigate();
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [signedIn, setSignedIn] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function checkSession() {
+      const { data, error } = await supabase.auth.getSession();
+
+      if (!active) return;
+
+      setSignedIn(!error && Boolean(data.session));
+      setCheckingSession(false);
+    }
+
+    void checkSession();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+
+      setSignedIn(Boolean(session));
+      setCheckingSession(false);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  if (checkingSession) {
+    return (
+      <main className="mx-auto max-w-6xl px-4 py-16 text-center">
+        <p className="text-sm text-muted-foreground" role="status">
+          Checking your FleJexa session...
+        </p>
+      </main>
+    );
+  }
+
+  if (signedIn) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-12">
+        <section className="rounded-2xl border border-gold/30 bg-card p-6 text-center shadow-sm sm:p-8">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">
+            {BRAND.name}
+          </p>
+
+          <h1 className="mt-4 text-2xl font-bold sm:text-3xl">
+            Welcome back!
+          </h1>
+
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-muted-foreground">
+            You're already signed in. Continue to your existing
+            FleJexa services or switch to another workspace
+            available to your account.
+          </p>
+
+          <div className="mt-6 flex flex-col items-center gap-4">
+            <Link
+              to="/account"
+              className="btn btn-primary inline-flex justify-center"
+            >
+              Open customer dashboard
+            </Link>
+
+            <div className="flex items-center gap-3 rounded-xl border border-gold/30 p-3">
+              <WorkspaceSwitcher />
+              <span className="text-sm text-muted-foreground">
+                Switch to an approved workspace
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void navigate({ to: "/shop" })}
+              className="text-sm font-semibold underline underline-offset-4"
+            >
+              Continue shopping
+            </button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:py-16">
       <section className="mx-auto max-w-3xl text-center">
         <p className="text-xs font-bold uppercase tracking-[0.25em] text-gold">
-          Welcome to FleJexa Global Market
+          Welcome to {BRAND.name}
         </p>
 
         <h1 className="mt-4 text-3xl font-bold leading-tight sm:text-5xl">
@@ -40,7 +136,6 @@ function FleJexaWelcomePage() {
       </section>
 
       <section className="mt-10 grid gap-5 md:grid-cols-3">
-
         <article className="surface flex flex-col rounded-2xl border border-gold/30 p-6 shadow-sm">
           <div className="grid h-12 w-12 place-items-center rounded-xl bg-gold-soft text-xl">
             🛍️
@@ -73,8 +168,7 @@ function FleJexaWelcomePage() {
           </h2>
 
           <p className="mt-3 flex-1 text-sm leading-7 text-muted-foreground">
-            Explore the worker journey, create your worker
-            profile and prepare to apply for employment opportunities.
+            Explore the worker journey and create your worker profile.
           </p>
 
           <Link
@@ -83,11 +177,6 @@ function FleJexaWelcomePage() {
           >
             Create worker profile
           </Link>
-
-          <p className="mt-3 text-xs text-muted-foreground">
-            Public vacancy browsing will be connected through
-            the Jobs Portal in the next implementation step.
-          </p>
         </article>
 
         <article className="surface flex flex-col rounded-2xl border border-gold/30 p-6 shadow-sm">
@@ -100,8 +189,8 @@ function FleJexaWelcomePage() {
           </h2>
 
           <p className="mt-3 flex-1 text-sm leading-7 text-muted-foreground">
-            Register as an individual employer or as a
-            company or organisation looking for workforce services.
+            Register as an individual employer or as a company
+            or organisation looking for workforce services.
           </p>
 
           <Link
@@ -111,7 +200,6 @@ function FleJexaWelcomePage() {
             Register as employer
           </Link>
         </article>
-
       </section>
 
       <section className="mt-10 rounded-2xl border p-6 text-center">
