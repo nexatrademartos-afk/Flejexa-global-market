@@ -154,7 +154,7 @@ export function AuthForm({
         return;
       }
 
-      const { error: signInError } =
+          const { data, error: signInError } =
         await supabase.auth.signInWithPassword({
           email: normalizedEmail,
           password,
@@ -163,7 +163,17 @@ export function AuthForm({
       if (signInError) throw signInError;
 
       startNexaLoginEvent();
-      window.location.assign("/account");
+
+      const accountRegistrationType =
+        data.user.user_metadata?.registration_type;
+
+      const destination =
+        accountRegistrationType === "employer" ||
+        accountRegistrationType === "job_seeker"
+          ? "/workforce"
+          : "/account";
+
+      window.location.assign(destination);  
     } catch (err) {
       setMessage("");
       setError(
