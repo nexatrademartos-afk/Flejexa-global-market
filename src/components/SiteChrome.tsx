@@ -1,4 +1,3 @@
-
 import { BRAND } from "@/lib/brand";
 import { CustomerNotificationBell } from "./CustomerNotificationBell";
 import { useCallback, useEffect, useState } from "react";
