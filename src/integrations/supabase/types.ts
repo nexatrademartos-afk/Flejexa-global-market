@@ -845,6 +845,75 @@ profiles: {
         }
         Relationships: []
       }
+      workforce_job_vacancies: {
+        Row: {
+          id: string
+          title: string
+          summary: string
+          description: string
+          category: string
+          employment_type: string
+          work_location: string
+          province: string
+          workplace_type: string
+          responsibilities: string | null
+          requirements: string | null
+          salary_min: number | null
+          salary_max: number | null
+          salary_currency: string
+          salary_frequency: string | null
+          application_deadline: string | null
+          status: string
+          published_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          summary: string
+          description: string
+          category: string
+          employment_type: string
+          work_location: string
+          province: string
+          workplace_type?: string
+          responsibilities?: string | null
+          requirements?: string | null
+          salary_min?: number | null
+          salary_max?: number | null
+          salary_currency?: string
+          salary_frequency?: string | null
+          application_deadline?: string | null
+          status?: string
+          published_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          title?: string
+          summary?: string
+          description?: string
+          category?: string
+          employment_type?: string
+          work_location?: string
+          province?: string
+          workplace_type?: string
+          responsibilities?: string | null
+          requirements?: string | null
+          salary_min?: number | null
+          salary_max?: number | null
+          salary_currency?: string
+          salary_frequency?: string | null
+          application_deadline?: string | null
+          status?: string
+          published_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
