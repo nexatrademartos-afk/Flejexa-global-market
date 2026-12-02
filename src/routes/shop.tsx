@@ -185,8 +185,9 @@ function Shop() {
     <div className="mx-auto min-h-screen max-w-6xl space-y-5 px-4 py-6 sm:py-8">
       {/* Single category browsing row — keep above promotional banners */}
       <section
+        id="catalogue"
         aria-label="Product categories"
-        className="-mx-4 min-w-0"
+        className="-mx-4 min-w-0 scroll-mt-28"
       >
         <div className="flex gap-2 overflow-x-auto px-4 pb-2">
           <Link
