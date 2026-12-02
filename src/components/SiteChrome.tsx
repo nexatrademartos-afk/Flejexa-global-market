@@ -739,20 +739,19 @@ export function WelcomeBanner() {
   );
                 }
 
-export function MobileTabBar() {
-  const { signedIn, sessionReady } = useCustomerSession();
+export function MobileTabBar({ visible }: { visible: boolean }) {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
 
-  if (!sessionReady || signedIn) return null;
+  if (!visible) return null;
 
   const items = [
-    { to: "/shop", label: "Shop", icon: ShoppingBag },
-    { to: "/sell", label: "Partner", icon: Handshake },
-    { to: "/#catalogue", label: "FJX Heat", icon: Flame },
-    { to: "/policies", label: "Policies", icon: ShieldCheck },
-    { to: "/sign-in", label: "My FJX", icon: User },
+    { to: "/shop", hash: undefined, label: "Shop", icon: ShoppingBag },
+    { to: "/sell", hash: undefined, label: "Partner", icon: Handshake },
+    { to: "/shop", hash: "catalogue", label: "FJX Heat", icon: Flame },
+    { to: "/policies", hash: undefined, label: "Policies", icon: ShieldCheck },
+    { to: "/sign-in", hash: undefined, label: "My FJX", icon: User },
   ] as const;
 
   return (
@@ -760,20 +759,19 @@ export function MobileTabBar() {
       aria-label="Guest navigation"
       className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-end border-t border-gold/30 bg-background px-1 pb-1 md:hidden"
     >
-      {items.map(({ to, label, icon: Icon }) => {
+      {items.map(({ to, hash, label, icon: Icon }) => {
         const isHeat = label === "FJX Heat";
 
         const isActive =
-          isHeat
-            ? pathname === "/"
-            : label === "My FJX"
-              ? pathname === "/sign-in" || pathname === "/sign-up"
-              : pathname === to;
+          label === "My FJX"
+            ? pathname === "/sign-in" || pathname === "/sign-up"
+            : !isHeat && pathname === to;
 
         return (
           <Link
-            key={to}
+            key={label}
             to={to}
+            hash={hash}
             activeOptions={{ exact: true }}
             className="relative flex min-h-14 flex-col items-center justify-end gap-1 text-[10px] font-medium text-muted-foreground"
           >
@@ -795,7 +793,11 @@ export function MobileTabBar() {
   );
 }
 
-export function SiteFooter() {
+export function SiteFooter({
+  reserveBottomSpace = false,
+}: {
+  reserveBottomSpace?: boolean;
+}) {
   const { signedIn, sessionReady } = useCustomerSession();
   const currentYear = new Date().getFullYear();
   const socialLinks = [
@@ -811,7 +813,11 @@ export function SiteFooter() {
   ];
 
   return (
-    <footer className="mt-8 border-t border-gold/30 bg-ink pb-24 text-ink-foreground md:pb-0">
+        <footer
+      className={`mt-8 border-t border-gold/30 bg-ink text-ink-foreground ${
+        reserveBottomSpace ? "pb-24 md:pb-0" : ""
+      }`}
+    >
       <div className="mx-auto max-w-6xl px-4 py-6">
         <div className="gold-rule mb-5" />
 
