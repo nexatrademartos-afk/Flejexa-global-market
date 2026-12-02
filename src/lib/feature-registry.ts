@@ -37,6 +37,16 @@ export const FEATURE_REGISTRY: readonly FeatureRegistration[] = [
     audience: "public",
     published: true,
     indexable: true,
+  },  
+  {
+    id: "jobs",
+    route: "/jobs",
+    name: "Find Jobs",
+    description: "Explore published job opportunities through FleJexa Workforce.",
+    status: "active",
+    audience: "public",
+    published: true,
+    indexable: true,
   },
   {
     id: "sign-in",
