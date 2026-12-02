@@ -43,6 +43,8 @@ const STOREFRONT_ROUTE_MODULES = [
   "src/routes/policies.tsx",
   "src/routes/support.tsx",
   "src/routes/wishlist.tsx",
+  "src/routes/jobs.tsx",
+  "src/routes/hire-workforce.tsx",
 ];
 
 /**
