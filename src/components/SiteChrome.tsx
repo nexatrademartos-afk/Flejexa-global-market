@@ -172,6 +172,13 @@ export function SiteHeader() {
             >
               Shop
             </Link>
+                        <Link
+              to="/jobs"
+              activeProps={{ className: "font-semibold text-gold" }}
+              className="text-muted-foreground transition-colors hover:text-gold"
+            >
+              Find Jobs
+            </Link>
             <Link
               to="/sell"
               activeProps={{ className: "font-semibold text-gold" }}
@@ -339,6 +346,14 @@ export function SiteHeader() {
             >
               <ShoppingBag className="h-4 w-4 text-gold" />
               Shop products
+            </Link>
+                        <Link
+              to="/jobs"
+              onClick={closeMenu}
+              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-secondary"
+            >
+              <Briefcase className="h-4 w-4 text-gold" />
+              Find Jobs
             </Link>
             <Link
               to="/sell"
