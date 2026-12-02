@@ -167,15 +167,17 @@ function FleJexaWelcomePage() {
             Find work with FleJexa
           </h2>
 
-          <p className="mt-3 flex-1 text-sm leading-7 text-muted-foreground">
-            Explore the worker journey and create your worker profile.
+                    <p className="mt-3 flex-1 text-sm leading-7 text-muted-foreground">
+            Explore opportunities to work with FleJexa. Browse available
+            vacancies, learn about our workforce and discover opportunities
+            before creating your worker profile.
           </p>
 
           <Link
-            to="/job-seeker-sign-up"
+            to="/jobs"
             className="btn btn-primary mt-6 w-full justify-center"
           >
-            Create worker profile
+            Explore jobs
           </Link>
         </article>
 
