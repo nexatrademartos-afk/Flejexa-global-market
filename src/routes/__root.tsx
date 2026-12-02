@@ -286,16 +286,33 @@ function RootComponent() {
     };
   }, []);
 
-  const isAccountPage =
+    const isAccountPage =
     pathname === "/account" || pathname.startsWith("/account/");
 
+  // Guest marketplace navigation is only available inside
+  // the marketplace and its related public sections.
+  const isMarketplaceNavigationPage =
+    pathname === "/shop" ||
+    pathname === "/cart" ||
+    pathname === "/wishlist" ||
+    pathname === "/support" ||
+    pathname === "/sell" ||
+    pathname === "/policies" ||
+    pathname.startsWith("/product/");
+
+  // Signed-in customer quick navigation must not appear
+  // on the platform landing page or workforce pages.
   const isCustomerBrowsePage =
-    pathname === "/" ||
     pathname === "/shop" ||
     pathname === "/cart" ||
     pathname === "/wishlist" ||
     pathname === "/support" ||
     pathname.startsWith("/product/");
+
+  const showGuestMarketplaceNav =
+    sessionReady &&
+    !signedIn &&
+    isMarketplaceNavigationPage;
 
   const showCustomerQuickNav =
     sessionReady &&
@@ -351,6 +368,10 @@ function RootComponent() {
   }, [isAdminArea, pathname, sessionReady, signedIn]);
 
   const showAdminQuickNav = isAdminArea && adminNavigationAllowed;
+    const reserveMobileNavSpace =
+    showGuestMarketplaceNav ||
+    showCustomerQuickNav ||
+    showAdminQuickNav;
 
   return (
     <QueryClientProvider client={queryClient}>
