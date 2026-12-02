@@ -385,7 +385,6 @@ function RootComponent() {
           reserveMobileNavSpace ? "pb-20 md:pb-0" : ""
         }`}
       >
-      >
         <FJXSplashScreen />
 
 <Outlet />
