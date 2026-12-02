@@ -380,18 +380,19 @@ function RootComponent() {
       <WelcomeBanner />
       <OfflineStatusBanner />
 
-      <main
+            <main
         className={`min-h-[70vh] ${
-          showCustomerQuickNav || showAdminQuickNav ? "pb-20 md:pb-0" : ""
+          reserveMobileNavSpace ? "pb-20 md:pb-0" : ""
         }`}
+      >
       >
         <FJXSplashScreen />
 
 <Outlet />
       </main>
 
-      <SiteFooter />
-<MobileTabBar />
+            <SiteFooter reserveBottomSpace={reserveMobileNavSpace} />
+      <MobileTabBar visible={showGuestMarketplaceNav} />
 
 <FloatingSupportButtons />
 
