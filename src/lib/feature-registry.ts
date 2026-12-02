@@ -48,6 +48,17 @@ export const FEATURE_REGISTRY: readonly FeatureRegistration[] = [
     published: true,
     indexable: true,
   },
+    {
+    id: "hire-workforce",
+    route: "/hire-workforce",
+    name: "Hire Workforce through FleJexa",
+    description:
+      "Explore managed workforce services and staffing solutions through FleJexa.",
+    status: "active",
+    audience: "public",
+    published: true,
+    indexable: true,
+  },
   {
     id: "sign-in",
     route: "/sign-in",
