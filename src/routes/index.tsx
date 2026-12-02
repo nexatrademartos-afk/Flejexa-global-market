@@ -190,16 +190,17 @@ function FleJexaWelcomePage() {
             Hire workers through FleJexa
           </h2>
 
-          <p className="mt-3 flex-1 text-sm leading-7 text-muted-foreground">
-            Register as an individual employer or as a company
-            or organisation looking for workforce services.
+                    <p className="mt-3 flex-1 text-sm leading-7 text-muted-foreground">
+            Explore workforce services from FleJexa. Discover the types
+            of staffing support available to individuals and organisations
+            before creating an employer profile.
           </p>
 
           <Link
-            to="/employer-sign-up"
+            to="/hire-workforce"
             className="btn btn-primary mt-6 w-full justify-center"
           >
-            Register as employer
+            Explore workforce services
           </Link>
         </article>
       </section>
