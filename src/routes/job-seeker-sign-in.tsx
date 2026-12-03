@@ -45,7 +45,7 @@ export const Route = createFileRoute("/job-seeker-sign-in")({
     <AuthForm
       title="Sign in to your Workforce Account"
       cta="Continue to Workforce"
-      signInDestination="/workforce"
+       signInDestination="/worker-role-setup"
       note="Use your existing FleJexa account. Your identity and FJX ID remain the same."
       footer={
         <>
