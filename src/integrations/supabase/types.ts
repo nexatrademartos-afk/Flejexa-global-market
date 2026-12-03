@@ -940,6 +940,14 @@ profiles: {
       [_ in never]: never
     }
     Functions: {
+            workforce_create_worker_profile: {
+        Args: {
+          p_profile_summary?: string | null
+          p_preferred_categories?: string[]
+          p_preferred_regions?: string[]
+        }
+        Returns: string
+            }
       gen_code: { Args: { len: number; prefix: string }; Returns: string }
       has_role: {
         Args: {
