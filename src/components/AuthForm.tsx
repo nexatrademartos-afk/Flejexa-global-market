@@ -22,7 +22,7 @@ export function AuthForm({
   note?: string;
   withName?: boolean;
   registrationType?: RegistrationType;
-  signInDestination?: "/workforce";
+    signInDestination?: "/workforce" | "/worker-role-setup";
 }) {
   const [fullName, setFullName] = useState("");
     const [employerKind, setEmployerKind] =
