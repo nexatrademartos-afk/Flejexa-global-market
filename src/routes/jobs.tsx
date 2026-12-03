@@ -118,6 +118,15 @@ function JobsPage() {
     };
   }, []);
 
+  
+  useEffect(() => {
+    const initialSearch = new URLSearchParams(window.location.search).get("q");
+
+    if (initialSearch) {
+      setSearch(initialSearch);
+    }
+  }, []);
+  
   const categories = useMemo(
     () =>
       Array.from(
