@@ -11,8 +11,9 @@ function WorkerRoleSetupPage() {
   const navigate = useNavigate();
 
   const [checking, setChecking] = useState(true);
-  const [hasWorkerProfile, setHasWorkerProfile] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -58,7 +59,6 @@ function WorkerRoleSetupPage() {
         return;
       }
 
-      setHasWorkerProfile(false);
       setChecking(false);
     }
 
@@ -68,6 +68,40 @@ function WorkerRoleSetupPage() {
       active = false;
     };
   }, [navigate]);
+
+  async function connectWorkerProfile() {
+    if (connecting) return;
+
+    setConnecting(true);
+    setActionError("");
+
+    try {
+      const { data: profileId, error: createError } =
+        await supabase.rpc("workforce_create_worker_profile", {
+          p_profile_summary: null,
+          p_preferred_categories: [],
+          p_preferred_regions: [],
+        });
+
+      if (createError) throw createError;
+
+      if (!profileId) {
+        throw new Error("Worker profile creation returned no profile ID.");
+      }
+
+      await navigate({
+        to: "/workforce",
+        replace: true,
+      });
+    } catch (err) {
+      console.error("Unable to connect worker profile:", err);
+      setActionError(
+        "We couldn't connect your worker profile right now. Your existing account has not been replaced. Please try again.",
+      );
+    } finally {
+      setConnecting(false);
+    }
+  }
 
   if (checking) {
     return (
@@ -103,49 +137,65 @@ function WorkerRoleSetupPage() {
     );
   }
 
-  if (!hasWorkerProfile) {
-    return (
-      <main className="mx-auto max-w-xl px-4 py-12">
-        <section className="rounded-2xl border border-gold/30 bg-card p-6 shadow-sm sm:p-8">
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold">
-            FleJexa Workforce
+  return (
+    <main className="mx-auto max-w-xl px-4 py-12">
+      <section className="rounded-2xl border border-gold/30 bg-card p-6 shadow-sm sm:p-8">
+        <p className="text-xs font-semibold uppercase tracking-widest text-gold">
+          FleJexa Workforce
+        </p>
+
+        <h1 className="mt-3 text-2xl font-bold sm:text-3xl">
+          Connect your worker profile
+        </h1>
+
+        <p className="mt-4 text-sm leading-7 text-muted-foreground">
+          We recognise your existing FleJexa account. You do not
+          need to register for another account or receive a new
+          FJX identity.
+        </p>
+
+        <div className="mt-5 rounded-xl border p-4">
+          <h2 className="font-semibold">
+            Your existing identity stays the same
+          </h2>
+
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Your customer account and its existing services remain
+            unchanged. Connecting a worker profile adds the
+            workforce role to this same login.
           </p>
+        </div>
 
-          <h1 className="mt-3 text-2xl font-bold sm:text-3xl">
-            Connect your worker profile
-          </h1>
+        <p className="mt-5 text-sm leading-6 text-muted-foreground">
+          Continue below to create your worker profile using your
+          existing FleJexa identity. You can complete your worker
+          information as the Workers Portal develops.
+        </p>
 
-          <p className="mt-4 text-sm leading-7 text-muted-foreground">
-            We recognise your existing FleJexa account.
-            You do not need to register for another account
-            or receive a new FJX identity.
+        {actionError && (
+          <p
+            role="alert"
+            className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700"
+          >
+            {actionError}
           </p>
+        )}
 
-          <div className="mt-5 rounded-xl border p-4">
-            <h2 className="font-semibold">
-              Your existing identity stays the same
-            </h2>
+        <button
+          type="button"
+          onClick={connectWorkerProfile}
+          disabled={connecting}
+          className="btn btn-primary mt-6 w-full"
+        >
+          {connecting
+            ? "Connecting your worker profile..."
+            : "Connect my worker profile"}
+        </button>
 
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Your customer account and its existing services
-              remain unchanged. A separate worker profile can
-              be connected to this same login.
-            </p>
-          </div>
-
-          <p className="mt-5 text-sm leading-6">
-            Your worker profile has not been connected yet.
-            You can continue with the worker-profile setup
-            when it becomes available.
-          </p>
-
-          <Link to="/" className="btn btn-outline mt-6 inline-flex">
-            Return to FleJexa
-          </Link>
-        </section>
-      </main>
-    );
-  }
-
-  return null;
+        <Link to="/" className="btn btn-outline mt-3 inline-flex w-full justify-center">
+          Return to FleJexa
+        </Link>
+      </section>
+    </main>
+  );
 }
