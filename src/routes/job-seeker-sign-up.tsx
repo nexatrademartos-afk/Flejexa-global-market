@@ -51,7 +51,10 @@ export const Route = createFileRoute("/job-seeker-sign-up")({
       footer={
         <>
           Already have an account?{" "}
-          <Link to="/sign-in" className="font-semibold underline">
+                    <Link
+            to="/job-seeker-sign-in"
+            className="font-semibold underline"
+          >
             Sign in
           </Link>
         </>
