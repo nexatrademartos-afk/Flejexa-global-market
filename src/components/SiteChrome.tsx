@@ -135,7 +135,233 @@ export function Logo() {
 }
 
 export function SiteHeader() {
-    const cart = useLocalList("nexa-cart");
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+
+  const isWorkerArea =
+    pathname === "/workforce" ||
+    pathname.startsWith("/workforce/");
+
+  return isWorkerArea ? (
+    <WorkerSiteHeader />
+  ) : (
+    <CustomerSiteHeader />
+  );
+}
+
+function WorkerSiteHeader() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+
+  const { signOut, signingOut } = useCustomerSignOut();
+
+  function closePanels() {
+    setMenuOpen(false);
+    setSearchOpen(false);
+    setNotificationsOpen(false);
+  }
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-gold/30 bg-background/95 shadow-[0_2px_18px_rgba(212,175,55,0.08)] backdrop-blur-md">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 py-3 sm:px-6">
+        <Logo />
+
+        <div className="flex shrink-0 items-center gap-2">
+          {/* 1. Job search */}
+          <button
+            type="button"
+            onClick={() => {
+              setSearchOpen((current) => !current);
+              setNotificationsOpen(false);
+              setMenuOpen(false);
+            }}
+            aria-label={searchOpen ? "Close job search" : "Search jobs"}
+            aria-expanded={searchOpen}
+            aria-controls="worker-job-search"
+            title="Search job opportunities"
+            className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          >
+            {searchOpen ? (
+              <X className="h-5 w-5" />
+            ) : (
+              <Search className="h-5 w-5" />
+            )}
+          </button>
+
+          {/* 2. Worker notifications */}
+          <button
+            type="button"
+            onClick={() => {
+              setNotificationsOpen((current) => !current);
+              setSearchOpen(false);
+              setMenuOpen(false);
+            }}
+            aria-label="Worker notifications"
+            aria-expanded={notificationsOpen}
+            aria-controls="worker-notifications-panel"
+            title="Worker notifications"
+            className={`grid h-10 w-10 place-items-center rounded-full transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+              notificationsOpen ? "text-gold" : ""
+            }`}
+          >
+            <Bell className="h-5 w-5" />
+          </button>
+
+          {/* 3. Job seeker navigation */}
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen((current) => !current);
+              setSearchOpen(false);
+              setNotificationsOpen(false);
+            }}
+            aria-label={menuOpen ? "Close worker navigation" : "Open worker navigation"}
+            aria-expanded={menuOpen}
+            aria-controls="worker-navigation-menu"
+            title="Job seeker navigation"
+            className="grid h-10 w-10 place-items-center rounded-full border border-gold/30 transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          >
+            {menuOpen ? (
+              <X className="h-5 w-5 text-gold" />
+            ) : (
+              <Menu className="h-5 w-5" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Job search panel */}
+      {searchOpen && (
+        <form
+          id="worker-job-search"
+          action="/jobs"
+          method="get"
+          role="search"
+          className="border-t border-gold/20 bg-background/98 px-3 py-3 sm:px-6"
+        >
+          <div className="mx-auto flex max-w-6xl items-center gap-2">
+            <input
+              type="search"
+              name="q"
+              autoFocus
+              placeholder="Search jobs, locations and opportunities..."
+              aria-label="Search job opportunities"
+              className="field min-w-0 flex-1"
+            />
+            <button type="submit" className="btn btn-gold">
+              Search
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Worker notifications panel */}
+      {notificationsOpen && (
+        <section
+          id="worker-notifications-panel"
+          aria-label="Worker notifications"
+          className="border-t border-gold/20 bg-background/98 px-4 py-5 shadow-xl"
+        >
+          <div className="mx-auto max-w-6xl">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-xl border border-gold/40 bg-gold/10 text-gold">
+                <Bell className="h-5 w-5" />
+              </span>
+
+              <div>
+                <h2 className="text-sm font-bold">
+                  Worker notifications
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Important workforce updates
+                </p>
+              </div>
+            </div>
+
+            <div
+              role="status"
+              className="mt-4 rounded-xl border border-border p-4"
+            >
+              <p className="text-sm font-semibold">
+                Your worker inbox is getting ready
+              </p>
+
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Application progress, verification decisions and
+                important workforce updates will appear here when
+                the worker application and notification services
+                are connected.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Job seeker navigation menu */}
+      {menuOpen && (
+        <div
+          id="worker-navigation-menu"
+          className="max-h-[80vh] overflow-y-auto border-t border-gold/20 bg-background/98 px-4 py-4 shadow-xl backdrop-blur-xl"
+        >
+          <nav
+            aria-label="Job seeker navigation"
+            className="mx-auto grid max-w-6xl gap-1"
+          >
+            <p className="px-3 pb-2 text-xs font-bold uppercase tracking-widest text-gold">
+              JOB SEEKER MENU
+            </p>
+
+            <Link
+              to="/workforce"
+              onClick={closePanels}
+              className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-secondary"
+            >
+              <LayoutDashboard className="h-4 w-4 text-gold" />
+              My Worker Dashboard
+            </Link>
+
+            <Link
+              to="/jobs"
+              onClick={closePanels}
+              className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-secondary"
+            >
+              <Briefcase className="h-4 w-4 text-gold" />
+              Find Job Opportunities
+            </Link>
+
+            <Link
+              to="/"
+              onClick={closePanels}
+              className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-secondary"
+            >
+              <Home className="h-4 w-4 text-gold" />
+              FleJexa Home
+            </Link>
+
+            <div className="my-2 border-t border-gold/20" />
+
+            <button
+              type="button"
+              onClick={() => {
+                closePanels();
+                void signOut();
+              }}
+              disabled={signingOut}
+              className="btn btn-gold mt-2 flex w-full items-center justify-center py-3 font-bold disabled:opacity-60"
+            >
+              {signingOut ? "Signing out..." : "Sign Out"}
+            </button>
+          </nav>
+        </div>
+      )}
+    </header>
+  );
+}
+
+function CustomerSiteHeader() {
+ const cart = useLocalList("nexa-cart");
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
