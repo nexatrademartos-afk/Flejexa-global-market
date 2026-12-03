@@ -14,6 +14,7 @@ export function AuthForm({
   note,
   withName,
   registrationType = "customer",
+  signInDestination,
 }: {
   title: string;
   cta: string;
@@ -21,6 +22,7 @@ export function AuthForm({
   note?: string;
   withName?: boolean;
   registrationType?: RegistrationType;
+  signInDestination?: "/workforce";
 }) {
   const [fullName, setFullName] = useState("");
     const [employerKind, setEmployerKind] =
@@ -164,16 +166,17 @@ export function AuthForm({
 
       startNexaLoginEvent();
 
-      const accountRegistrationType =
+            const accountRegistrationType =
         data.user.user_metadata?.registration_type;
 
       const destination =
-        accountRegistrationType === "employer" ||
+        signInDestination ??
+        (accountRegistrationType === "employer" ||
         accountRegistrationType === "job_seeker"
           ? "/workforce"
-          : "/account";
+          : "/account");
 
-      window.location.assign(destination);  
+      window.location.assign(destination);
     } catch (err) {
       setMessage("");
       setError(
