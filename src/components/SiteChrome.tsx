@@ -760,11 +760,8 @@ function CustomerSiteHeader() {
               </div>
             )}
 
-            <div className="mt-3 flex items-center gap-3 rounded-lg border border-border p-3 sm:hidden">
-              <WorkspaceSwitcher />
-              <p className="text-xs text-muted-foreground">
-                Approved workspace access is checked against your assigned roles.
-              </p>
+            <div className="mt-3 sm:hidden">
+              <WorkspaceSwitcher variant="row" />
             </div>
           </nav>
         </div>

@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { setLastWorkspace } from "@/lib/last-workspace";
 import { getWorkspace, type WorkspaceKey } from "@/lib/workspaces";
 import { PlannedBadge } from "@/components/states";
 import { CeoDashboard } from "@/components/ceo/CeoDashboard";
@@ -68,13 +69,14 @@ function roleDisplayCode(
 ): string | null {
   if (!accountCode) return null;
 
+  // Older codes were issued with the legacy "NTM" prefix. Show every code
+  // with the FleJexa "FJX" prefix; the stored code itself is not changed.
   const match = accountCode.match(
-    /^NTM-(?:Cust|Customer|Adm|Admin|Comm|Del|BP|CEO|Fin|Finance|Sec|Security)-(.+)$/i,
+    /^(?:NTM|FJX)-(?:Cust|Customer|Adm|Admin|Comm|Del|BP|CEO|Fin|Finance|Sec|Security)-(.+)$/i,
   );
 
-  return match
-    ? `NTM-${ROLE_CODE_PREFIX[role]}-${match[1]}`
-    : accountCode;
+  if (match) return `FJX-${ROLE_CODE_PREFIX[role]}-${match[1]}`;
+  return accountCode.replace(/^NTM-/i, "FJX-");
 }
 
 const ADMIN_SERVICES = [
@@ -298,6 +300,9 @@ function WorkspacePage() {
 
       const profile = profileResult.data;
 
+      // Remember on this device that this dashboard was used last.
+      setLastWorkspace(workspace.key);
+
       setAccess({
         status: "allowed",
         roles: assignedRoles,
@@ -305,7 +310,7 @@ function WorkspacePage() {
           profile?.full_name?.trim() ||
           user.user_metadata?.full_name ||
           user.email?.split("@")[0] ||
-          "NEXA member",
+          "FleJexa member",
         accountCode: profile?.customer_code ?? null,
         userId: user.id,
       });

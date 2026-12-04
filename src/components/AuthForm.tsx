@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { startNexaLoginEvent } from "@/components/NexaIdentityAnnouncement";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { landingPathForRoles } from "@/lib/last-workspace";
 
 type RegistrationType = "customer" | "employer" | "job_seeker";
 type EmployerKind = "individual" | "organisation";
@@ -169,12 +170,28 @@ export function AuthForm({
             const accountRegistrationType =
         data.user.user_metadata?.registration_type;
 
-      const destination =
+      let destination: string =
         signInDestination ??
         (accountRegistrationType === "employer" ||
         accountRegistrationType === "job_seeker"
           ? "/workforce"
           : "/account");
+
+      // Land on the last dashboard used on this device, if this account can
+      // still open it. Any lookup problem falls back to the Customer dashboard.
+      if (destination === "/account") {
+        try {
+          const { data: roleRows, error: rolesError } = await supabase
+            .from("user_roles")
+            .select("role")
+            .eq("user_id", data.user.id);
+          if (!rolesError && roleRows) {
+            destination = landingPathForRoles(roleRows.map((row) => row.role));
+          }
+        } catch {
+          destination = "/account";
+        }
+      }
 
       window.location.assign(destination);
     } catch (err) {
