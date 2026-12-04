@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
+import { absoluteUrl } from "@/lib/site";
 import { BRAND, brandPageTitle } from "@/lib/brand";
 
 export const Route = createFileRoute("/")({
@@ -19,7 +20,10 @@ export const Route = createFileRoute("/")({
         name: "description",
         content: `${BRAND.name} brings shopping, work opportunities and workforce services together.`,
       },
+      { name: "robots", content: "index, follow" },
+      { property: "og:url", content: absoluteUrl("/") },
     ],
+    links: [{ rel: "canonical", href: absoluteUrl("/") }],
   }),
   component: FleJexaWelcomePage,
 });
@@ -58,17 +62,10 @@ function FleJexaWelcomePage() {
     };
   }, []);
 
-  if (checkingSession) {
-    return (
-      <main className="mx-auto max-w-6xl px-4 py-16 text-center">
-        <p className="text-sm text-muted-foreground" role="status">
-          Checking your FleJexa session...
-        </p>
-      </main>
-    );
-  }
-
-  if (signedIn) {
+  // Public visitors and Google see the welcome page straight away.
+  // Signed-in customers switch to the "Welcome back" view once the
+  // session check finishes.
+  if (!checkingSession && signedIn) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-12">
         <section className="rounded-2xl border border-gold/30 bg-card p-6 text-center shadow-sm sm:p-8">

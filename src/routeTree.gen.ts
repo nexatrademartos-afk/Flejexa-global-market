@@ -15,19 +15,30 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AiAssistantRouteImport } from './routes/ai-assistant'
 import { Route as CartRouteImport } from './routes/cart'
+import { Route as EmployerSignUpRouteImport } from './routes/employer-sign-up'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as HireWorkforceRouteImport } from './routes/hire-workforce'
+import { Route as JobSeekerSignInRouteImport } from './routes/job-seeker-sign-in'
+import { Route as JobSeekerSignUpRouteImport } from './routes/job-seeker-sign-up'
+import { Route as JobsRouteImport } from './routes/jobs'
+import { Route as OpportunitiesRouteImport } from './routes/opportunities'
 import { Route as PoliciesRouteImport } from './routes/policies'
 import { Route as SellRouteImport } from './routes/sell'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as WishlistRouteImport } from './routes/wishlist'
+import { Route as WorkerRoleSetupRouteImport } from './routes/worker-role-setup'
+import { Route as WorkforceRouteImport } from './routes/workforce'
+import { Route as WorkforceRegistrationReceivedRouteImport } from './routes/workforce-registration-received'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
 import { Route as AccountAddressesRouteImport } from './routes/account.addresses'
 import { Route as AccountAdminApplicationRouteImport } from './routes/account.admin-application'
 import { Route as AccountApplicationsRouteImport } from './routes/account.applications'
 import { Route as AccountCartRouteImport } from './routes/account.cart'
+import { Route as AccountDeliveryRouteImport } from './routes/account.delivery'
 import { Route as AccountNotificationsRouteImport } from './routes/account.notifications'
 import { Route as AccountOrdersRouteImport } from './routes/account.orders'
 import { Route as AccountProfileRouteImport } from './routes/account.profile'
@@ -37,6 +48,7 @@ import { Route as AccountSecureAccessRouteImport } from './routes/account.secure
 import { Route as AccountSettingsRouteImport } from './routes/account.settings'
 import { Route as AccountWalletRouteImport } from './routes/account.wallet'
 import { Route as AccountWishlistRouteImport } from './routes/account.wishlist'
+import { Route as JobIdRouteImport } from './routes/job.$id'
 import { Route as ProductIdRouteImport } from './routes/product.$id'
 import { Route as WorkspaceRoleRouteImport } from './routes/workspace.$role'
 import { Route as AccountWalletSettingsRouteImport } from './routes/account.wallet.settings'
@@ -71,9 +83,39 @@ const CartRoute = CartRouteImport.update({
   path: '/cart',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EmployerSignUpRoute = EmployerSignUpRouteImport.update({
+  id: '/employer-sign-up',
+  path: '/employer-sign-up',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HireWorkforceRoute = HireWorkforceRouteImport.update({
+  id: '/hire-workforce',
+  path: '/hire-workforce',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobSeekerSignInRoute = JobSeekerSignInRouteImport.update({
+  id: '/job-seeker-sign-in',
+  path: '/job-seeker-sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobSeekerSignUpRoute = JobSeekerSignUpRouteImport.update({
+  id: '/job-seeker-sign-up',
+  path: '/job-seeker-sign-up',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobsRoute = JobsRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpportunitiesRoute = OpportunitiesRouteImport.update({
+  id: '/opportunities',
+  path: '/opportunities',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PoliciesRoute = PoliciesRouteImport.update({
@@ -101,6 +143,11 @@ const SignUpRoute = SignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SupportRoute = SupportRouteImport.update({
   id: '/support',
   path: '/support',
@@ -111,6 +158,22 @@ const WishlistRoute = WishlistRouteImport.update({
   path: '/wishlist',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WorkerRoleSetupRoute = WorkerRoleSetupRouteImport.update({
+  id: '/worker-role-setup',
+  path: '/worker-role-setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkforceRoute = WorkforceRouteImport.update({
+  id: '/workforce',
+  path: '/workforce',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkforceRegistrationReceivedRoute =
+  WorkforceRegistrationReceivedRouteImport.update({
+    id: '/workforce-registration-received',
+    path: '/workforce-registration-received',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AccountIndexRoute = AccountIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -134,6 +197,11 @@ const AccountApplicationsRoute = AccountApplicationsRouteImport.update({
 const AccountCartRoute = AccountCartRouteImport.update({
   id: '/cart',
   path: '/cart',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountDeliveryRoute = AccountDeliveryRouteImport.update({
+  id: '/delivery',
+  path: '/delivery',
   getParentRoute: () => AccountRoute,
 } as any)
 const AccountNotificationsRoute = AccountNotificationsRouteImport.update({
@@ -181,6 +249,11 @@ const AccountWishlistRoute = AccountWishlistRouteImport.update({
   path: '/wishlist',
   getParentRoute: () => AccountRoute,
 } as any)
+const JobIdRoute = JobIdRouteImport.update({
+  id: '/job/$id',
+  path: '/job/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProductIdRoute = ProductIdRouteImport.update({
   id: '/product/$id',
   path: '/product/$id',
@@ -204,18 +277,29 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/ai-assistant': typeof AiAssistantRoute
   '/cart': typeof CartRoute
+  '/employer-sign-up': typeof EmployerSignUpRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/hire-workforce': typeof HireWorkforceRoute
+  '/job-seeker-sign-in': typeof JobSeekerSignInRoute
+  '/job-seeker-sign-up': typeof JobSeekerSignUpRoute
+  '/jobs': typeof JobsRoute
+  '/opportunities': typeof OpportunitiesRoute
   '/policies': typeof PoliciesRoute
   '/sell': typeof SellRoute
   '/shop': typeof ShopRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/support': typeof SupportRoute
   '/wishlist': typeof WishlistRoute
+  '/worker-role-setup': typeof WorkerRoleSetupRoute
+  '/workforce': typeof WorkforceRoute
+  '/workforce-registration-received': typeof WorkforceRegistrationReceivedRoute
   '/account/addresses': typeof AccountAddressesRoute
   '/account/admin-application': typeof AccountAdminApplicationRoute
   '/account/applications': typeof AccountApplicationsRoute
   '/account/cart': typeof AccountCartRoute
+  '/account/delivery': typeof AccountDeliveryRoute
   '/account/notifications': typeof AccountNotificationsRoute
   '/account/orders': typeof AccountOrdersRoute
   '/account/profile': typeof AccountProfileRoute
@@ -225,6 +309,7 @@ export interface FileRoutesByFullPath {
   '/account/settings': typeof AccountSettingsRoute
   '/account/wallet': typeof AccountWalletRouteWithChildren
   '/account/wishlist': typeof AccountWishlistRoute
+  '/job/$id': typeof JobIdRoute
   '/product/$id': typeof ProductIdRoute
   '/workspace/$role': typeof WorkspaceRoleRoute
   '/account/': typeof AccountIndexRoute
@@ -236,18 +321,29 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/ai-assistant': typeof AiAssistantRoute
   '/cart': typeof CartRoute
+  '/employer-sign-up': typeof EmployerSignUpRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/hire-workforce': typeof HireWorkforceRoute
+  '/job-seeker-sign-in': typeof JobSeekerSignInRoute
+  '/job-seeker-sign-up': typeof JobSeekerSignUpRoute
+  '/jobs': typeof JobsRoute
+  '/opportunities': typeof OpportunitiesRoute
   '/policies': typeof PoliciesRoute
   '/sell': typeof SellRoute
   '/shop': typeof ShopRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/support': typeof SupportRoute
   '/wishlist': typeof WishlistRoute
+  '/worker-role-setup': typeof WorkerRoleSetupRoute
+  '/workforce': typeof WorkforceRoute
+  '/workforce-registration-received': typeof WorkforceRegistrationReceivedRoute
   '/account/addresses': typeof AccountAddressesRoute
   '/account/admin-application': typeof AccountAdminApplicationRoute
   '/account/applications': typeof AccountApplicationsRoute
   '/account/cart': typeof AccountCartRoute
+  '/account/delivery': typeof AccountDeliveryRoute
   '/account/notifications': typeof AccountNotificationsRoute
   '/account/orders': typeof AccountOrdersRoute
   '/account/profile': typeof AccountProfileRoute
@@ -257,6 +353,7 @@ export interface FileRoutesByTo {
   '/account/settings': typeof AccountSettingsRoute
   '/account/wallet': typeof AccountWalletRouteWithChildren
   '/account/wishlist': typeof AccountWishlistRoute
+  '/job/$id': typeof JobIdRoute
   '/product/$id': typeof ProductIdRoute
   '/workspace/$role': typeof WorkspaceRoleRoute
   '/account': typeof AccountIndexRoute
@@ -270,18 +367,29 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/ai-assistant': typeof AiAssistantRoute
   '/cart': typeof CartRoute
+  '/employer-sign-up': typeof EmployerSignUpRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/hire-workforce': typeof HireWorkforceRoute
+  '/job-seeker-sign-in': typeof JobSeekerSignInRoute
+  '/job-seeker-sign-up': typeof JobSeekerSignUpRoute
+  '/jobs': typeof JobsRoute
+  '/opportunities': typeof OpportunitiesRoute
   '/policies': typeof PoliciesRoute
   '/sell': typeof SellRoute
   '/shop': typeof ShopRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/support': typeof SupportRoute
   '/wishlist': typeof WishlistRoute
+  '/worker-role-setup': typeof WorkerRoleSetupRoute
+  '/workforce': typeof WorkforceRoute
+  '/workforce-registration-received': typeof WorkforceRegistrationReceivedRoute
   '/account/addresses': typeof AccountAddressesRoute
   '/account/admin-application': typeof AccountAdminApplicationRoute
   '/account/applications': typeof AccountApplicationsRoute
   '/account/cart': typeof AccountCartRoute
+  '/account/delivery': typeof AccountDeliveryRoute
   '/account/notifications': typeof AccountNotificationsRoute
   '/account/orders': typeof AccountOrdersRoute
   '/account/profile': typeof AccountProfileRoute
@@ -291,6 +399,7 @@ export interface FileRoutesById {
   '/account/settings': typeof AccountSettingsRoute
   '/account/wallet': typeof AccountWalletRouteWithChildren
   '/account/wishlist': typeof AccountWishlistRoute
+  '/job/$id': typeof JobIdRoute
   '/product/$id': typeof ProductIdRoute
   '/workspace/$role': typeof WorkspaceRoleRoute
   '/account/': typeof AccountIndexRoute
@@ -305,18 +414,29 @@ export interface FileRouteTypes {
     | '/admin'
     | '/ai-assistant'
     | '/cart'
+    | '/employer-sign-up'
     | '/forgot-password'
+    | '/hire-workforce'
+    | '/job-seeker-sign-in'
+    | '/job-seeker-sign-up'
+    | '/jobs'
+    | '/opportunities'
     | '/policies'
     | '/sell'
     | '/shop'
     | '/sign-in'
     | '/sign-up'
+    | '/sitemap.xml'
     | '/support'
     | '/wishlist'
+    | '/worker-role-setup'
+    | '/workforce'
+    | '/workforce-registration-received'
     | '/account/addresses'
     | '/account/admin-application'
     | '/account/applications'
     | '/account/cart'
+    | '/account/delivery'
     | '/account/notifications'
     | '/account/orders'
     | '/account/profile'
@@ -326,6 +446,7 @@ export interface FileRouteTypes {
     | '/account/settings'
     | '/account/wallet'
     | '/account/wishlist'
+    | '/job/$id'
     | '/product/$id'
     | '/workspace/$role'
     | '/account/'
@@ -337,18 +458,29 @@ export interface FileRouteTypes {
     | '/admin'
     | '/ai-assistant'
     | '/cart'
+    | '/employer-sign-up'
     | '/forgot-password'
+    | '/hire-workforce'
+    | '/job-seeker-sign-in'
+    | '/job-seeker-sign-up'
+    | '/jobs'
+    | '/opportunities'
     | '/policies'
     | '/sell'
     | '/shop'
     | '/sign-in'
     | '/sign-up'
+    | '/sitemap.xml'
     | '/support'
     | '/wishlist'
+    | '/worker-role-setup'
+    | '/workforce'
+    | '/workforce-registration-received'
     | '/account/addresses'
     | '/account/admin-application'
     | '/account/applications'
     | '/account/cart'
+    | '/account/delivery'
     | '/account/notifications'
     | '/account/orders'
     | '/account/profile'
@@ -358,6 +490,7 @@ export interface FileRouteTypes {
     | '/account/settings'
     | '/account/wallet'
     | '/account/wishlist'
+    | '/job/$id'
     | '/product/$id'
     | '/workspace/$role'
     | '/account'
@@ -370,18 +503,29 @@ export interface FileRouteTypes {
     | '/admin'
     | '/ai-assistant'
     | '/cart'
+    | '/employer-sign-up'
     | '/forgot-password'
+    | '/hire-workforce'
+    | '/job-seeker-sign-in'
+    | '/job-seeker-sign-up'
+    | '/jobs'
+    | '/opportunities'
     | '/policies'
     | '/sell'
     | '/shop'
     | '/sign-in'
     | '/sign-up'
+    | '/sitemap.xml'
     | '/support'
     | '/wishlist'
+    | '/worker-role-setup'
+    | '/workforce'
+    | '/workforce-registration-received'
     | '/account/addresses'
     | '/account/admin-application'
     | '/account/applications'
     | '/account/cart'
+    | '/account/delivery'
     | '/account/notifications'
     | '/account/orders'
     | '/account/profile'
@@ -391,6 +535,7 @@ export interface FileRouteTypes {
     | '/account/settings'
     | '/account/wallet'
     | '/account/wishlist'
+    | '/job/$id'
     | '/product/$id'
     | '/workspace/$role'
     | '/account/'
@@ -404,14 +549,25 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AiAssistantRoute: typeof AiAssistantRoute
   CartRoute: typeof CartRoute
+  EmployerSignUpRoute: typeof EmployerSignUpRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  HireWorkforceRoute: typeof HireWorkforceRoute
+  JobSeekerSignInRoute: typeof JobSeekerSignInRoute
+  JobSeekerSignUpRoute: typeof JobSeekerSignUpRoute
+  JobsRoute: typeof JobsRoute
+  OpportunitiesRoute: typeof OpportunitiesRoute
   PoliciesRoute: typeof PoliciesRoute
   SellRoute: typeof SellRoute
   ShopRoute: typeof ShopRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SupportRoute: typeof SupportRoute
   WishlistRoute: typeof WishlistRoute
+  WorkerRoleSetupRoute: typeof WorkerRoleSetupRoute
+  WorkforceRoute: typeof WorkforceRoute
+  WorkforceRegistrationReceivedRoute: typeof WorkforceRegistrationReceivedRoute
+  JobIdRoute: typeof JobIdRoute
   ProductIdRoute: typeof ProductIdRoute
   WorkspaceRoleRoute: typeof WorkspaceRoleRoute
 }
@@ -460,11 +616,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CartRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/employer-sign-up': {
+      id: '/employer-sign-up'
+      path: '/employer-sign-up'
+      fullPath: '/employer-sign-up'
+      preLoaderRoute: typeof EmployerSignUpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/forgot-password': {
       id: '/forgot-password'
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hire-workforce': {
+      id: '/hire-workforce'
+      path: '/hire-workforce'
+      fullPath: '/hire-workforce'
+      preLoaderRoute: typeof HireWorkforceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/job-seeker-sign-in': {
+      id: '/job-seeker-sign-in'
+      path: '/job-seeker-sign-in'
+      fullPath: '/job-seeker-sign-in'
+      preLoaderRoute: typeof JobSeekerSignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/job-seeker-sign-up': {
+      id: '/job-seeker-sign-up'
+      path: '/job-seeker-sign-up'
+      fullPath: '/job-seeker-sign-up'
+      preLoaderRoute: typeof JobSeekerSignUpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jobs': {
+      id: '/jobs'
+      path: '/jobs'
+      fullPath: '/jobs'
+      preLoaderRoute: typeof JobsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/opportunities': {
+      id: '/opportunities'
+      path: '/opportunities'
+      fullPath: '/opportunities'
+      preLoaderRoute: typeof OpportunitiesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/policies': {
@@ -502,6 +700,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignUpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/support': {
       id: '/support'
       path: '/support'
@@ -514,6 +719,27 @@ declare module '@tanstack/react-router' {
       path: '/wishlist'
       fullPath: '/wishlist'
       preLoaderRoute: typeof WishlistRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/worker-role-setup': {
+      id: '/worker-role-setup'
+      path: '/worker-role-setup'
+      fullPath: '/worker-role-setup'
+      preLoaderRoute: typeof WorkerRoleSetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workforce': {
+      id: '/workforce'
+      path: '/workforce'
+      fullPath: '/workforce'
+      preLoaderRoute: typeof WorkforceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workforce-registration-received': {
+      id: '/workforce-registration-received'
+      path: '/workforce-registration-received'
+      fullPath: '/workforce-registration-received'
+      preLoaderRoute: typeof WorkforceRegistrationReceivedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/': {
@@ -549,6 +775,13 @@ declare module '@tanstack/react-router' {
       path: '/cart'
       fullPath: '/account/cart'
       preLoaderRoute: typeof AccountCartRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/delivery': {
+      id: '/account/delivery'
+      path: '/delivery'
+      fullPath: '/account/delivery'
+      preLoaderRoute: typeof AccountDeliveryRouteImport
       parentRoute: typeof AccountRoute
     }
     '/account/notifications': {
@@ -614,6 +847,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountWishlistRouteImport
       parentRoute: typeof AccountRoute
     }
+    '/job/$id': {
+      id: '/job/$id'
+      path: '/job/$id'
+      fullPath: '/job/$id'
+      preLoaderRoute: typeof JobIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/product/$id': {
       id: '/product/$id'
       path: '/product/$id'
@@ -655,6 +895,7 @@ interface AccountRouteChildren {
   AccountAdminApplicationRoute: typeof AccountAdminApplicationRoute
   AccountApplicationsRoute: typeof AccountApplicationsRoute
   AccountCartRoute: typeof AccountCartRoute
+  AccountDeliveryRoute: typeof AccountDeliveryRoute
   AccountNotificationsRoute: typeof AccountNotificationsRoute
   AccountOrdersRoute: typeof AccountOrdersRoute
   AccountProfileRoute: typeof AccountProfileRoute
@@ -672,6 +913,7 @@ const AccountRouteChildren: AccountRouteChildren = {
   AccountAdminApplicationRoute: AccountAdminApplicationRoute,
   AccountApplicationsRoute: AccountApplicationsRoute,
   AccountCartRoute: AccountCartRoute,
+  AccountDeliveryRoute: AccountDeliveryRoute,
   AccountNotificationsRoute: AccountNotificationsRoute,
   AccountOrdersRoute: AccountOrdersRoute,
   AccountProfileRoute: AccountProfileRoute,
@@ -694,14 +936,25 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AiAssistantRoute: AiAssistantRoute,
   CartRoute: CartRoute,
+  EmployerSignUpRoute: EmployerSignUpRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  HireWorkforceRoute: HireWorkforceRoute,
+  JobSeekerSignInRoute: JobSeekerSignInRoute,
+  JobSeekerSignUpRoute: JobSeekerSignUpRoute,
+  JobsRoute: JobsRoute,
+  OpportunitiesRoute: OpportunitiesRoute,
   PoliciesRoute: PoliciesRoute,
   SellRoute: SellRoute,
   ShopRoute: ShopRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   SupportRoute: SupportRoute,
   WishlistRoute: WishlistRoute,
+  WorkerRoleSetupRoute: WorkerRoleSetupRoute,
+  WorkforceRoute: WorkforceRoute,
+  WorkforceRegistrationReceivedRoute: WorkforceRegistrationReceivedRoute,
+  JobIdRoute: JobIdRoute,
   ProductIdRoute: ProductIdRoute,
   WorkspaceRoleRoute: WorkspaceRoleRoute,
 }
