@@ -1,10 +1,11 @@
+import { absoluteUrl } from "@/lib/site";
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BRAND, brandPageTitle } from "@/lib/brand";
 import { getFeatureRobotsMeta } from "@/lib/feature-seo";
 
 const canonicalUrl =
-  "https://flejexa-global-mart.tjc-os.workers.dev/opportunities";
+  absoluteUrl("/opportunities");
 
 export const Route = createFileRoute("/opportunities")({
   head: () => ({

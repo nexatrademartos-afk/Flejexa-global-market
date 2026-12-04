@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { BRAND, brandPageTitle } from "@/lib/brand";
 import { getFeatureRobotsMeta } from "@/lib/feature-seo";
+import { absoluteUrl } from "@/lib/site";
 
 export const Route = createFileRoute("/hire-workforce")({
   head: () => ({
@@ -21,7 +22,19 @@ export const Route = createFileRoute("/hire-workforce")({
           `Explore workforce services provided through ${BRAND.name}. Discuss your staffing requirements with our team.`,
       },
       ...getFeatureRobotsMeta("/hire-workforce"),
+      { property: "og:type", content: "website" },
+      { property: "og:site_name", content: BRAND.name },
+      { property: "og:title", content: brandPageTitle("Hire Workforce") },
+      {
+        property: "og:description",
+        content: `Explore workforce services provided through ${BRAND.name}. Discuss your staffing requirements with our team.`,
+      },
+      { property: "og:url", content: absoluteUrl("/hire-workforce") },
+      { property: "og:image", content: absoluteUrl("/og-image.png") },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: brandPageTitle("Hire Workforce") },
     ],
+    links: [{ rel: "canonical", href: absoluteUrl("/hire-workforce") }],
   }),
   component: HireWorkforcePage,
 });
