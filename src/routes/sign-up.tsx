@@ -1,10 +1,11 @@
+import { absoluteUrl } from "@/lib/site";
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BRAND, brandPageTitle } from "@/lib/brand";
 import { AuthForm } from "@/components/AuthForm";
 import { getFeatureRobotsMeta } from "@/lib/feature-seo";
 
-const canonicalUrl = "https://flejexa-global-mart.tjc-os.workers.dev/sign-up";
+const canonicalUrl = absoluteUrl("/sign-up");
 
 export const Route = createFileRoute("/sign-up")({
   head: () => ({

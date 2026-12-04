@@ -1,3 +1,4 @@
+import { absoluteUrl } from "@/lib/site";
 import { BRAND, brandPageTitle } from "@/lib/brand";
 import { createFileRoute } from "@tanstack/react-router";
 import { POLICY_REGISTRY } from "@/lib/policies";
@@ -32,11 +33,11 @@ export const Route = createFileRoute("/policies")({
       },
       {
         property: "og:url",
-        content: "https://flejexa-global-mart.tjc-os.workers.dev/policies",
+        content: absoluteUrl("/policies"),
       },
       {
         property: "og:image",
-        content: "https://flejexa-global-mart.tjc-os.workers.dev/og-image.png",
+        content: absoluteUrl("/og-image.png"),
       },
       {
         property: "og:image:alt",
@@ -56,13 +57,13 @@ export const Route = createFileRoute("/policies")({
       },
       {
         name: "twitter:image",
-        content: "https://flejexa-global-mart.tjc-os.workers.dev/og-image.png",
+        content: absoluteUrl("/og-image.png"),
       },
     ],
     links: [
       {
         rel: "canonical",
-        href: "https://flejexa-global-mart.tjc-os.workers.dev/policies",
+        href: absoluteUrl("/policies"),
       },
     ],
   }),

@@ -13,12 +13,21 @@ import {
 } from "@/lib/preview-data";
 
 type Search = {
-  category?: string;
-  q?: string;
-  page: number;
+  category?: string | undefined;
+  q?: string | undefined;
+  /**
+   * Optional so a plain /shop URL is valid on its own. When this was
+   * required, the server redirected /shop to /shop?page=1, which made the
+   * sitemap and canonical URL point at a redirect.
+   */
+  page?: number | undefined;
 };
 
+const SHOP_PATH = "/shop";
+const SHOP_ITEM_LIST_LIMIT = 50;
+
 import { getFeatureRobotsMeta } from "@/lib/feature-seo";
+import { absoluteUrl } from "@/lib/site";
 import { PromotionalBannerCarousel } from "@/components/PromotionalBannerCarousel";
 
 export const Route = createFileRoute("/shop")({
@@ -34,7 +43,7 @@ export const Route = createFileRoute("/shop")({
       page:
         Number.isFinite(parsedPage) && parsedPage >= 1
           ? Math.floor(parsedPage)
-          : 1,
+          : undefined,
     };
   },
 
@@ -50,72 +59,120 @@ export const Route = createFileRoute("/shop")({
     }
   },
 
-  head: () => ({
-    meta: [
-      { title: brandPageTitle("Shop") },
-      {
-        name: "description",
-        content: `Browse available products and categories across ${BRAND.name}. Discover useful products and shop with confidence.`,
-      },
-      ...getFeatureRobotsMeta("/shop"),
-      {
-        property: "og:type",
-        content: "website",
-      },
-      {
-        property: "og:site_name",
-        content: BRAND.name,
-      },
-      {
-        property: "og:title",
-        content: brandPageTitle("Shop"),
-      },
-      {
-        property: "og:description",
-        content: `Explore available products across ${BRAND.name}. Browse categories, discover products and shop with confidence.`,
-      },
-      {
-        property: "og:url",
-        content: "https://flejexa-global-mart.tjc-os.workers.dev/shop",
-      },
-      {
-        property: "og:image",
-        content: "https://flejexa-global-mart.tjc-os.workers.dev/og-image.png",
-      },
-      {
-        property: "og:image:alt",
-        content: `${BRAND.name} — Shop More. Save More. Get Rewarded.`,
-      },
-      {
-        name: "twitter:card",
-        content: "summary_large_image",
-      },
-      {
-        name: "twitter:title",
-        content: brandPageTitle("Shop"),
-      },
-      {
-        name: "twitter:description",
-        content: `Discover products and shop across ${BRAND.name}.`,
-      },
-      {
-        name: "twitter:image",
-        content: "https://flejexa-global-mart.tjc-os.workers.dev/og-image.png",
-      },
-    ],
-    links: [
-      {
-        rel: "canonical",
-        href: "https://flejexa-global-mart.tjc-os.workers.dev/shop",
-      },
-    ],
-  }),
+  head: ({ match, loaderData }) => {
+    const search = (match?.search ?? {}) as Search;
+    const page = search.page ?? 1;
+    const isSearchResult = Boolean(search.q?.trim());
+
+    // Page 1 (with or without ?page=1) and category/tracking variants all
+    // share the /shop canonical. Deeper catalogue pages keep their own
+    // canonical so Google can still reach the products listed there.
+    const catalogueSize = loaderData?.catalogue?.products.length ?? 0;
+    const lastPage = Math.max(1, Math.ceil(catalogueSize / 8));
+
+    const canonicalUrl =
+      page > 1 && page <= lastPage && !search.category && !isSearchResult
+        ? absoluteUrl(`${SHOP_PATH}?page=${page}`)
+        : absoluteUrl(SHOP_PATH);
+
+    const shareImageUrl = absoluteUrl("/og-image.png");
+
+    const listedProducts = (loaderData?.catalogue?.products ?? [])
+      .filter((product) => typeof product.id === "string" && product.id)
+      .slice(0, SHOP_ITEM_LIST_LIMIT);
+
+    const itemListStructuredData =
+      listedProducts.length > 0 && !isSearchResult && !search.category
+        ? {
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            name: brandPageTitle("Shop"),
+            url: absoluteUrl(SHOP_PATH),
+            numberOfItems: listedProducts.length,
+            itemListElement: listedProducts.map((product, index) => ({
+              "@type": "ListItem",
+              position: index + 1,
+              url: absoluteUrl(`/product/${encodeURIComponent(product.id)}`),
+              name: product.name,
+            })),
+          }
+        : null;
+
+    return {
+      meta: [
+        { title: brandPageTitle("Shop") },
+        {
+          name: "description",
+          content: `Browse available products and categories across ${BRAND.name}. Discover useful products and shop with confidence.`,
+        },
+        // Internal search result pages should not be indexed, but their
+        // product links may still be followed.
+        ...(isSearchResult
+          ? [{ name: "robots", content: "noindex, follow" }]
+          : getFeatureRobotsMeta(SHOP_PATH)),
+        ...(itemListStructuredData
+          ? [{ "script:ld+json": itemListStructuredData }]
+          : []),
+        {
+          property: "og:type",
+          content: "website",
+        },
+        {
+          property: "og:site_name",
+          content: BRAND.name,
+        },
+        {
+          property: "og:title",
+          content: brandPageTitle("Shop"),
+        },
+        {
+          property: "og:description",
+          content: `Explore available products across ${BRAND.name}. Browse categories, discover products and shop with confidence.`,
+        },
+        {
+          property: "og:url",
+          content: canonicalUrl,
+        },
+        {
+          property: "og:image",
+          content: shareImageUrl,
+        },
+        {
+          property: "og:image:alt",
+          content: `${BRAND.name} — Shop More. Save More. Get Rewarded.`,
+        },
+        {
+          name: "twitter:card",
+          content: "summary_large_image",
+        },
+        {
+          name: "twitter:title",
+          content: brandPageTitle("Shop"),
+        },
+        {
+          name: "twitter:description",
+          content: `Discover products and shop across ${BRAND.name}.`,
+        },
+        {
+          name: "twitter:image",
+          content: shareImageUrl,
+        },
+      ],
+      links: [
+        {
+          rel: "canonical",
+          href: canonicalUrl,
+        },
+      ],
+    };
+  },
 
   component: Shop,
 });
 
 function Shop() {
-  const { category, q, page } = Route.useSearch();
+  const { category, q, page: pageParam } = Route.useSearch();
+  const page = pageParam ?? 1;
   const { catalogue: initialCatalogue } = Route.useLoaderData();
 
   const [products, setProducts] = useState<StoreProduct[]>(
@@ -204,6 +261,8 @@ function Shop() {
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl space-y-5 px-4 py-6 sm:py-8">
+      {/* Page heading for search engines and screen readers; no visual change. */}
+      <h1 className="sr-only">Shop — {BRAND.name}</h1>
       {/* Single category browsing row — keep above promotional banners */}
       <section
         id="catalogue"

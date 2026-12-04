@@ -308,6 +308,13 @@ export async function fetchPublicProductById(
     .gt("stock", 0)
     .maybeSingle();
 
+  // A malformed product id (Postgres "invalid input syntax", 22P02) is a
+  // missing page, not a server failure: return null so the route sends 404
+  // instead of 500.
+  if (error && error.code === "22P02") {
+    return null;
+  }
+
   if (error) {
     throw new Error(`Unable to load public product: ${error.message}`);
   }

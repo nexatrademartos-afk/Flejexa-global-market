@@ -67,8 +67,10 @@ export function buildSitemapXml(
   lastmod?: string,
   jobs: readonly SitemapJob[] = [],
 ): string {
-  const defaultLastmod =
-    formatLastmod(lastmod) ?? new Date().toISOString().slice(0, 10);
+  // Static pages only get a <lastmod> when the caller supplies a real date.
+  // Stamping "today" on every request told Google every page changed daily,
+  // which makes it ignore lastmod for the whole site.
+  const defaultLastmod = formatLastmod(lastmod);
 
   const featureUrls = getDiscoverableSitemapPaths().map((path) => {
     const loc = escapeXml(absoluteUrl(path));
@@ -77,7 +79,7 @@ export function buildSitemapXml(
     return [
       "  <url>",
       `    <loc>${loc}</loc>`,
-      `    <lastmod>${defaultLastmod}</lastmod>`,
+      ...(defaultLastmod ? [`    <lastmod>${defaultLastmod}</lastmod>`] : []),
       `    <priority>${priority}</priority>`,
       "  </url>",
     ].join("\n");

@@ -1,3 +1,4 @@
+import { absoluteUrl } from "@/lib/site";
 import { BRAND, brandPageTitle } from "@/lib/brand";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
@@ -44,11 +45,11 @@ export const Route = createFileRoute("/about")({
       },
       {
         property: "og:url",
-        content: "https://flejexa-global-mart.tjc-os.workers.dev/about",
+        content: absoluteUrl("/about"),
       },
       {
         property: "og:image",
-        content: "https://flejexa-global-mart.tjc-os.workers.dev/og-image.png",
+        content: absoluteUrl("/og-image.png"),
       },
       {
         property: "og:image:alt",
@@ -68,13 +69,13 @@ export const Route = createFileRoute("/about")({
       },
       {
         name: "twitter:image",
-        content: "https://flejexa-global-mart.tjc-os.workers.dev/og-image.png",
+        content: absoluteUrl("/og-image.png"),
       },
     ],
     links: [
       {
         rel: "canonical",
-        href: "https://flejexa-global-mart.tjc-os.workers.dev/about",
+        href: absoluteUrl("/about"),
       },
     ],
   }),
