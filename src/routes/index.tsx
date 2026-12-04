@@ -91,12 +91,7 @@ function FleJexaWelcomePage() {
               Open customer dashboard
             </Link>
 
-            <div className="flex items-center gap-3 rounded-xl border border-gold/30 p-3">
-              <WorkspaceSwitcher />
-              <span className="text-sm text-muted-foreground">
-                Switch to an approved workspace
-              </span>
-            </div>
+            <WorkspaceSwitcher variant="row" label="Switch to another dashboard" />
 
             <button
               type="button"

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cleanupCurrentDevicePushSubscription } from "@/lib/push-subscription";
+import { setLastWorkspace } from "@/lib/last-workspace";
 
 export const ACCOUNT_NAV = [
   { to: "/account", label: "Overview" },
@@ -58,6 +59,8 @@ function AccountLayout() {
 
       setSignedIn(true);
       setCheckingSession(false);
+      // Remember on this device that the Customer dashboard was used last.
+      setLastWorkspace("customer");
     }
 
     void checkSession();
