@@ -67,7 +67,7 @@ export const FEATURE_REGISTRY: readonly FeatureRegistration[] = [
     status: "active",
     audience: "public",
     published: true,
-    indexable: true,
+    indexable: false,
   },
   {
     id: "sign-up",
@@ -77,7 +77,7 @@ export const FEATURE_REGISTRY: readonly FeatureRegistration[] = [
     status: "active",
     audience: "public",
     published: true,
-    indexable: true,
+    indexable: false,
   },
   {
     id: "sell",

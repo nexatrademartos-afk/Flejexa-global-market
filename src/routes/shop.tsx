@@ -38,6 +38,18 @@ export const Route = createFileRoute("/shop")({
     };
   },
 
+  // Load the catalogue on the server so Google sees real product links
+  // in the first HTML response instead of a loading skeleton.
+  loader: async () => {
+    try {
+      const catalogue = await fetchStoreCatalogue();
+      return { catalogue };
+    } catch (error) {
+      console.error("Server-side shop catalogue load failed:", error);
+      return { catalogue: null };
+    }
+  },
+
   head: () => ({
     meta: [
       { title: brandPageTitle("Shop") },
@@ -104,14 +116,24 @@ export const Route = createFileRoute("/shop")({
 
 function Shop() {
   const { category, q, page } = Route.useSearch();
+  const { catalogue: initialCatalogue } = Route.useLoaderData();
 
-  const [products, setProducts] = useState<StoreProduct[]>([]);
-  const [categories, setCategories] = useState<StoreCategory[]>([]);
-  const [banners, setBanners] = useState<StoreBanner[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState<StoreProduct[]>(
+    initialCatalogue?.products ?? [],
+  );
+  const [categories, setCategories] = useState<StoreCategory[]>(
+    initialCatalogue?.categories ?? [],
+  );
+  const [banners, setBanners] = useState<StoreBanner[]>(
+    initialCatalogue?.banners ?? [],
+  );
+  const [loading, setLoading] = useState(!initialCatalogue);
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
+    // Server already supplied the catalogue: skip the duplicate fetch.
+    if (initialCatalogue) return;
+
     let active = true;
 
     async function loadCatalogue() {
@@ -147,7 +169,7 @@ function Shop() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialCatalogue]);
 
   const filteredProducts = useMemo(() => {
     const term = (q ?? "").trim().toLowerCase();

@@ -1,124 +1,60 @@
-
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BriefcaseBusiness, MapPin, Search } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { BRAND, brandPageTitle } from "@/lib/brand";
 import { getFeatureRobotsMeta } from "@/lib/feature-seo";
+import { absoluteUrl } from "@/lib/site";
+import {
+  fetchPublishedJobs,
+  formatDeadline,
+  formatEmploymentType,
+  formatSalary,
+  type PublicVacancy,
+} from "@/lib/seo-jobs";
 
-type Vacancy =
-  import("@/integrations/supabase/types").Database["public"]["Tables"]["workforce_job_vacancies"]["Row"];
+type Vacancy = PublicVacancy;
+
+const JOBS_TITLE = brandPageTitle("Find Jobs in South Africa");
+const JOBS_DESCRIPTION = `Explore published job opportunities and workforce vacancies with ${BRAND.name}. Browse jobs by category and location, then apply with a free worker profile.`;
 
 export const Route = createFileRoute("/jobs")({
+  // Loaded on the server so Google sees every vacancy in the HTML.
+  loader: async () => {
+    try {
+      return { vacancies: await fetchPublishedJobs(), loadError: false };
+    } catch (error) {
+      console.error("Unable to load published job vacancies:", error);
+      return { vacancies: [] as Vacancy[], loadError: true };
+    }
+  },
   head: () => ({
     meta: [
-      { title: brandPageTitle("Find Jobs") },
-      {
-        name: "description",
-        content: `Explore published job opportunities and workforce vacancies with ${BRAND.name}.`,
-      },
+      { title: JOBS_TITLE },
+      { name: "description", content: JOBS_DESCRIPTION },
       ...getFeatureRobotsMeta("/jobs"),
+      { property: "og:type", content: "website" },
+      { property: "og:site_name", content: BRAND.name },
+      { property: "og:title", content: JOBS_TITLE },
+      { property: "og:description", content: JOBS_DESCRIPTION },
+      { property: "og:url", content: absoluteUrl("/jobs") },
+      { property: "og:image", content: absoluteUrl("/og-image.png") },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: JOBS_TITLE },
+      { name: "twitter:description", content: JOBS_DESCRIPTION },
     ],
+    links: [{ rel: "canonical", href: absoluteUrl("/jobs") }],
   }),
   component: JobsPage,
 });
 
-function formatEmploymentType(value: string) {
-  return value
-    .replaceAll("_", " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-function formatSalary(vacancy: Vacancy) {
-  if (
-    vacancy.salary_min === null &&
-    vacancy.salary_max === null
-  ) {
-    return vacancy.salary_frequency === "not_disclosed"
-      ? "Salary not disclosed"
-      : "Salary information not provided";
-  }
-
-  const currency =
-    vacancy.salary_currency === "ZAR"
-      ? "R"
-      : `${vacancy.salary_currency} `;
-
-  const formatAmount = (amount: number) =>
-    `${currency}${amount.toLocaleString("en-ZA", {
-      maximumFractionDigits: 2,
-    })}`;
-
-  let salary = "";
-
-  if (
-    vacancy.salary_min !== null &&
-    vacancy.salary_max !== null
-  ) {
-    salary = `${formatAmount(vacancy.salary_min)} – ${formatAmount(vacancy.salary_max)}`;
-  } else if (vacancy.salary_min !== null) {
-    salary = `From ${formatAmount(vacancy.salary_min)}`;
-  } else if (vacancy.salary_max !== null) {
-    salary = `Up to ${formatAmount(vacancy.salary_max)}`;
-  }
-
-  const frequency =
-    vacancy.salary_frequency &&
-    vacancy.salary_frequency !== "not_disclosed"
-      ? ` / ${vacancy.salary_frequency}`
-      : "";
-
-  return `${salary}${frequency}`;
-}
-
 function JobsPage() {
-  const [vacancies, setVacancies] = useState<Vacancy[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const initial = Route.useLoaderData();
+  const vacancies: Vacancy[] = initial.vacancies;
+  const loadError = initial.loadError;
+  const loading = false;
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
 
-  useEffect(() => {
-    let active = true;
-
-    async function loadVacancies() {
-      setLoading(true);
-      setLoadError(false);
-
-      try {
-        const { data, error } = await supabase
-          .from("workforce_job_vacancies")
-          .select("*")
-          .eq("status", "published")
-          .order("created_at", { ascending: false });
-
-        if (error) throw error;
-
-        if (active) {
-          setVacancies(data ?? []);
-        }
-      } catch (error) {
-        console.error("Unable to load published job vacancies:", error);
-
-        if (active) {
-          setVacancies([]);
-          setLoadError(true);
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadVacancies();
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  
   useEffect(() => {
     const initialSearch = new URLSearchParams(window.location.search).get("q");
 
@@ -319,7 +255,13 @@ function JobsPage() {
                 </div>
 
                 <h3 className="mt-4 text-lg font-bold">
-                  {vacancy.title}
+                  <Link
+                    to="/job/$id"
+                    params={{ id: vacancy.id }}
+                    className="hover:text-gold"
+                  >
+                    {vacancy.title}
+                  </Link>
                 </h3>
 
                 <p className="mt-3 text-sm leading-6 text-muted-foreground">
@@ -349,57 +291,20 @@ function JobsPage() {
                       <span className="font-medium">
                         Application deadline:
                       </span>{" "}
-                      {new Date(
-                        vacancy.application_deadline,
-                      ).toLocaleDateString("en-ZA", {
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                      })}
+                      {formatDeadline(vacancy.application_deadline)}
                     </p>
                   )}
                 </div>
 
-                {vacancy.description && (
-                  <details className="mt-5 border-t pt-4">
-                    <summary className="cursor-pointer text-sm font-semibold text-gold">
-                      View job details
-                    </summary>
-
-                    <div className="mt-4 space-y-4 text-sm leading-6">
-                      <p className="whitespace-pre-line">
-                        {vacancy.description}
-                      </p>
-
-                      {vacancy.responsibilities && (
-                        <div>
-                          <h4 className="font-semibold">
-                            Responsibilities
-                          </h4>
-                          <p className="mt-1 whitespace-pre-line text-muted-foreground">
-                            {vacancy.responsibilities}
-                          </p>
-                        </div>
-                      )}
-
-                      {vacancy.requirements && (
-                        <div>
-                          <h4 className="font-semibold">
-                            Requirements
-                          </h4>
-                          <p className="mt-1 whitespace-pre-line text-muted-foreground">
-                            {vacancy.requirements}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </details>
-                )}
-
-                <p className="mt-5 border-t pt-4 text-xs leading-5 text-muted-foreground">
-                  Applications will be enabled when the FleJexa
-                  worker application journey is connected.
-                </p>
+                <div className="mt-5 border-t pt-4">
+                  <Link
+                    to="/job/$id"
+                    params={{ id: vacancy.id }}
+                    className="btn btn-outline inline-flex"
+                  >
+                    View full job details
+                  </Link>
+                </div>
               </article>
             ))}
           </div>

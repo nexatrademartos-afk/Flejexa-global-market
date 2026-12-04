@@ -4,18 +4,25 @@
  *
  * Includes:
  * - Public, published and indexable feature routes.
+ * - The home page.
  * - Every eligible live product supplied by the sitemap data query.
+ * - Every open, published job vacancy.
  *
- * Private routes and the root redirect are never included.
+ * Private routes are never included.
  */
 
 import { FEATURE_REGISTRY } from "@/lib/feature-registry";
 import { isFeaturePubliclyDiscoverable } from "@/lib/feature-status";
 import { absoluteUrl, getSiteUrl } from "@/lib/site";
 import type { SitemapProduct } from "@/lib/preview-data";
+import type { SitemapJob } from "@/lib/seo-jobs";
+import { jobPath } from "@/lib/seo-jobs";
 
 const PRIORITY_BY_ROUTE: Record<string, string> = {
+  "/": "1.0",
   "/shop": "1.0",
+  "/jobs": "0.9",
+  "/hire-workforce": "0.7",
   "/about": "0.8",
   "/sell": "0.6",
   "/support": "0.6",
@@ -48,11 +55,7 @@ function formatLastmod(value: string | null | undefined): string | null {
  */
 export function getDiscoverableSitemapPaths(): string[] {
   return FEATURE_REGISTRY
-    .filter(
-      (feature) =>
-        feature.route !== "/" &&
-        isFeaturePubliclyDiscoverable(feature),
-    )
+    .filter((feature) => isFeaturePubliclyDiscoverable(feature))
     .map((feature) => feature.route);
 }
 
@@ -62,6 +65,7 @@ export function getDiscoverableSitemapPaths(): string[] {
 export function buildSitemapXml(
   products: readonly SitemapProduct[] = [],
   lastmod?: string,
+  jobs: readonly SitemapJob[] = [],
 ): string {
   const defaultLastmod =
     formatLastmod(lastmod) ?? new Date().toISOString().slice(0, 10);
@@ -108,7 +112,30 @@ export function buildSitemapXml(
     ].join("\n");
   });
 
-  const urls = [...featureUrls, ...productUrls].join("\n");
+  const uniqueJobs = new Map<string, SitemapJob>();
+
+  for (const job of jobs) {
+    if (typeof job.id !== "string" || !job.id.trim()) {
+      continue;
+    }
+
+    uniqueJobs.set(job.id, job);
+  }
+
+  const jobUrls = [...uniqueJobs.values()].map((job) => {
+    const loc = escapeXml(absoluteUrl(jobPath(job.id)));
+    const jobLastmod = formatLastmod(job.updated_at);
+
+    return [
+      "  <url>",
+      `    <loc>${loc}</loc>`,
+      ...(jobLastmod ? [`    <lastmod>${jobLastmod}</lastmod>`] : []),
+      "    <priority>0.8</priority>",
+      "  </url>",
+    ].join("\n");
+  });
+
+  const urls = [...featureUrls, ...productUrls, ...jobUrls].join("\n");
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',

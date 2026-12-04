@@ -1,6 +1,7 @@
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { OfflineImage } from "@/components/OfflineImage";
 import { BRAND, brandPageTitle } from "@/lib/brand";
+import { absoluteUrl } from "@/lib/site";
 import {
   buildProductWhatsAppMessage,
   openWhatsApp,
@@ -45,8 +46,9 @@ export const Route = createFileRoute("/product/$id")({
       `Shop ${product.name} in ${categoryName} at ${BRAND.name}.`
     ).slice(0, 160);
 
-    const canonicalUrl =
-      `https://flejexa-global-mart.tjc-os.workers.dev/product/${encodeURIComponent(product.id)}`;
+    const canonicalUrl = absoluteUrl(
+      `/product/${encodeURIComponent(product.id)}`,
+    );
 
     const imageUrl = getStoreImageUrl(product.image_url);
 
