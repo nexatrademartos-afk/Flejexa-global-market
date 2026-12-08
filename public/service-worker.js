@@ -2,7 +2,7 @@
 // Caches only the public storefront shell and explicitly allowed public static files.
 // Private, authenticated, admin, account, API and Supabase traffic is never intercepted.
 
-const CACHE_NAME = "nexa-shopping-shell-v3";
+const CACHE_NAME = "nexa-shopping-shell-v4";
 const OFFLINE_URL = "/offline.html";
 const ROOT_URL = "/";
 

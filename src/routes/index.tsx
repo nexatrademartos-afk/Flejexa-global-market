@@ -8,17 +8,17 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { absoluteUrl } from "@/lib/site";
-import { BRAND, brandPageTitle } from "@/lib/brand";
+import { BRAND } from "@/lib/brand";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       {
-        title: brandPageTitle("Welcome"),
+        title: `${BRAND.name} — Shop, Find Work & Hire Workers`,
       },
       {
         name: "description",
-        content: `${BRAND.name} brings shopping, work opportunities and workforce services together.`,
+        content: `Shop products, find job opportunities and hire reliable workers on ${BRAND.name}. One platform for shopping, work and workforce services.`,
       },
       { name: "robots", content: "index, follow" },
       { property: "og:url", content: absoluteUrl("/") },
