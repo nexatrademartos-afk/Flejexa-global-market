@@ -1,6 +1,7 @@
 import FJXSplashScreen from "@/components/FJXSplashScreen";
 import { FloatingSupportButtons } from "@/components/FloatingSupportButtons";
 import { BRAND } from "@/lib/brand";
+import { absoluteUrl } from "@/lib/site";
 import { buildHomeJsonLd } from "@/lib/seo-jsonld";
 import { OfflineStatusBanner } from "@/components/OfflineStatusBanner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -186,6 +187,29 @@ export const Route =
         {
           name: "twitter:description",
           content: "Shop More. Save More. Get Rewarded.",
+        },
+        // Default share image so every page (including the homepage) shows
+        // the FleJexa logo card when its link is shared. Pages with their own
+        // image, such as products, override these.
+        {
+          property: "og:image",
+          content: absoluteUrl("/og-image.png"),
+        },
+        {
+          property: "og:image:alt",
+          content: `${BRAND.name} — ${BRAND.tagline}`,
+        },
+        {
+          name: "twitter:image",
+          content: absoluteUrl("/og-image.png"),
+        },
+        // Safe default: pages that don't declare their own robots rule
+        // (cart, wishlist, account sub-pages, admin, workforce tools) stay
+        // out of search results. Every public page sets "index, follow"
+        // explicitly, which overrides this.
+        {
+          name: "robots",
+          content: "noindex, nofollow",
         },
       ],
       links: [

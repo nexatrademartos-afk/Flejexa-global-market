@@ -1,10 +1,11 @@
+import { absoluteUrl } from "@/lib/site";
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BRAND, brandPageTitle } from "@/lib/brand";
 import { PlannedBadge } from "@/components/states";
 import { getFeatureRobotsMeta } from "@/lib/feature-seo";
 
-const canonicalUrl = "https://flejexa-global-mart.tjc-os.workers.dev/sell";
+const canonicalUrl = absoluteUrl("/sell");
 
 export const Route = createFileRoute("/sell")({
   head: () => ({
@@ -39,7 +40,7 @@ export const Route = createFileRoute("/sell")({
       },
       {
         property: "og:image",
-        content: "https://flejexa-global-mart.tjc-os.workers.dev/og-image.png",
+        content: absoluteUrl("/og-image.png"),
       },
       {
         name: "twitter:card",

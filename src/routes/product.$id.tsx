@@ -63,44 +63,51 @@ export const Route = createFileRoute("/product/$id")({
       ),
     );
 
-    const productStructuredData =
-      productImages.length > 0 &&
+    // Product structured data uses only real catalogue fields. A missing
+    // image no longer hides the whole Product block, availability follows
+    // actual stock, and an Offer is only published for a valid price.
+    const hasValidPrice =
+      typeof product.price === "number" &&
       Number.isFinite(product.price) &&
-      product.price > 0 &&
-      product.stock > 0
+      product.price > 0;
+    const stock = typeof product.stock === "number" ? product.stock : 0;
+    const plainDescription = product.description?.replace(/\s+/g, " ").trim();
+
+    const productStructuredData = {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      "@id": `${canonicalUrl}#product`,
+      name: product.name,
+      url: canonicalUrl,
+      productID: product.id,
+      ...(product.brand?.trim()
         ? {
-            "@context": "https://schema.org",
-            "@type": "Product",
-            name: product.name,
-          ...(product.brand?.trim()
-  ? {
-      brand: {
-        "@type": "Brand",
-        name: product.brand.trim(),
-      },
-    }
-  : {}),
-...(product.sku?.trim()
-  ? { sku: product.sku.trim() }
-  : {}),
-            ...(product.description?.trim()
-              ? {
-                  description: product.description
-                    .replace(/\s+/g, " ")
-                    .trim(),
-                }
-              : {}),
-            image: productImages,
+            brand: {
+              "@type": "Brand",
+              name: product.brand.trim(),
+            },
+          }
+        : {}),
+      ...(product.sku?.trim() ? { sku: product.sku.trim() } : {}),
+      ...(plainDescription ? { description: plainDescription } : {}),
+      ...(categoryName ? { category: categoryName } : {}),
+      ...(productImages.length > 0 ? { image: productImages } : {}),
+      ...(hasValidPrice
+        ? {
             offers: {
               "@type": "Offer",
               url: canonicalUrl,
               price: product.price,
               priceCurrency: "ZAR",
-              availability: "https://schema.org/InStock",
+              availability:
+                stock > 0
+                  ? "https://schema.org/InStock"
+                  : "https://schema.org/OutOfStock",
             },
           }
-        : null;
-    
+        : {}),
+    };
+
     return {
       meta: [
         { title },
@@ -112,13 +119,9 @@ export const Route = createFileRoute("/product/$id")({
           name: "robots",
           content: "index, follow",
         },
-                ...(productStructuredData
-          ? [
-              {
-                "script:ld+json": productStructuredData,
-              },
-            ]
-          : []),
+        {
+          "script:ld+json": productStructuredData,
+        },
         {
           property: "og:type",
           content: "product",
@@ -186,7 +189,11 @@ export const Route = createFileRoute("/product/$id")({
   },
   
   notFoundComponent: () => {
-    const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+    // Only treat the visitor as offline when the browser explicitly says so.
+    // On the server `navigator.onLine` is undefined, which previously made
+    // crawlers see "Product unavailable offline" instead of "Product not found".
+    const isOffline =
+      typeof navigator !== "undefined" && navigator.onLine === false;
 
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
