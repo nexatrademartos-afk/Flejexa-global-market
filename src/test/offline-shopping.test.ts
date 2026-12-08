@@ -15,7 +15,7 @@ vi.mock("@/components/ProductCard", () => ({
 }));
 
 const ORIGIN = "https://shop.example";
-const SHELL_CACHE = "nexa-shopping-shell-v3";
+const SHELL_CACHE = "nexa-shopping-shell-v4";
 
 function setOnline(value: boolean) {
   Object.defineProperty(window.navigator, "onLine", {
