@@ -9,6 +9,14 @@ export type ManifestBrand = {
   shortName: string;
   description: string;
   logoPath: string;
+  /** Actual pixel size of the logo file, e.g. "640x563". */
+  logoSizes?: string;
+  /** Optional square icons. When present they are listed for installs. */
+  appIcons?: {
+    icon192?: string;
+    icon512?: string;
+    maskable512?: string;
+  };
 };
 
 /**
@@ -33,10 +41,26 @@ export function buildWebManifest(brand: ManifestBrand = BRAND) {
       },
       {
         src: brand.logoPath,
-        sizes: "512x512",
+        sizes: brand.logoSizes ?? "512x512",
         type: "image/png",
-        purpose: "any maskable",
+        purpose: "any",
       },
+      ...(brand.appIcons?.icon192
+        ? [{ src: brand.appIcons.icon192, sizes: "192x192", type: "image/png", purpose: "any" }]
+        : []),
+      ...(brand.appIcons?.icon512
+        ? [{ src: brand.appIcons.icon512, sizes: "512x512", type: "image/png", purpose: "any" }]
+        : []),
+      ...(brand.appIcons?.maskable512
+        ? [
+            {
+              src: brand.appIcons.maskable512,
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "maskable",
+            },
+          ]
+        : []),
     ],
   };
 }

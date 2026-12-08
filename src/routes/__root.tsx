@@ -239,6 +239,11 @@ export const Route =
           href: "/favicon.ico?v=2",
           type: "image/x-icon",
         },
+        {
+          rel: "apple-touch-icon",
+          sizes: "180x180",
+          href: "/apple-touch-icon.png",
+        },
       ],
     }),
     shellComponent: RootShell,

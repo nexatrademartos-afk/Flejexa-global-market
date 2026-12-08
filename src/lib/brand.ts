@@ -21,6 +21,15 @@ export const BRAND = {
   },
 
   logoPath: "/nexa-global-mart-logo.png",
+  /** Real pixel size of logoPath (it is not square). */
+  logoSizes: "640x563",
+  /** Square app icons generated from the logo for installs and home screens. */
+  appIcons: {
+    icon192: "/icon-192.png",
+    icon512: "/icon-512.png",
+    maskable512: "/icon-maskable-512.png",
+    appleTouch: "/apple-touch-icon.png",
+  },
   faviconPath: "/favicon.ico?v=2",
 
   description:

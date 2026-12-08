@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { cleanProductLine } from "@/lib/product-text";
 import { BRAND, brandPageTitle } from "@/lib/brand";
 import { useEffect, useMemo, useState } from "react";
 import { ProductCard } from "@/components/ProductCard";
@@ -93,7 +94,7 @@ export const Route = createFileRoute("/shop")({
               "@type": "ListItem",
               position: index + 1,
               url: absoluteUrl(`/product/${encodeURIComponent(product.id)}`),
-              name: product.name,
+              name: cleanProductLine(product.name) || product.name,
             })),
           }
         : null;
