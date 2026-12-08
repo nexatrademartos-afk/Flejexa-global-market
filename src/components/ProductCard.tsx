@@ -1,4 +1,5 @@
 
+import { cleanProductLine } from "@/lib/product-text";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { OfflineImage } from "@/components/OfflineImage";
 import {
@@ -41,7 +42,7 @@ export function ProductTile({
       {image ? (
         <OfflineImage
           src={image}
-          alt={p.name}
+          alt={cleanProductLine(p.name) || p.name}
           loading="lazy"
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
@@ -117,7 +118,7 @@ export function ProductCard({
         to="/product/$id"
         params={{ id: p.id }}
         className="block"
-        aria-label={`View ${p.name}`}
+        aria-label={`View ${cleanProductLine(p.name) || p.name}`}
       >
         <ProductTile p={p} />
 
@@ -127,7 +128,7 @@ export function ProductCard({
           </p>
 
           <h3 className="line-clamp-2 min-h-10 font-sans text-sm font-semibold">
-            {p.name}
+            {cleanProductLine(p.name) || p.name}
           </h3>
 
           <div className="flex flex-wrap items-baseline gap-1.5">

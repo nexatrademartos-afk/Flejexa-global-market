@@ -2,6 +2,7 @@ import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { OfflineImage } from "@/components/OfflineImage";
 import { BRAND, brandPageTitle } from "@/lib/brand";
 import { absoluteUrl } from "@/lib/site";
+import { cleanProductLine, cleanProductText } from "@/lib/product-text";
 import {
   buildProductWhatsAppMessage,
   openWhatsApp,
@@ -39,11 +40,12 @@ export const Route = createFileRoute("/product/$id")({
     }
 
     const { product, categoryName } = loaderData;
-    const title = brandPageTitle(product.name);
+    const productName = cleanProductLine(product.name) || product.name;
+    const title = brandPageTitle(productName);
 
     const description = (
-      product.description?.replace(/\s+/g, " ").trim() ||
-      `Shop ${product.name} in ${categoryName} at ${BRAND.name}.`
+      cleanProductLine(product.description) ||
+      `Shop ${productName} in ${categoryName} at ${BRAND.name}.`
     ).slice(0, 160);
 
     const canonicalUrl = absoluteUrl(
@@ -71,13 +73,13 @@ export const Route = createFileRoute("/product/$id")({
       Number.isFinite(product.price) &&
       product.price > 0;
     const stock = typeof product.stock === "number" ? product.stock : 0;
-    const plainDescription = product.description?.replace(/\s+/g, " ").trim();
+    const plainDescription = cleanProductLine(product.description);
 
     const productStructuredData = {
       "@context": "https://schema.org",
       "@type": "Product",
       "@id": `${canonicalUrl}#product`,
-      name: product.name,
+      name: productName,
       url: canonicalUrl,
       productID: product.id,
       ...(product.brand?.trim()
@@ -150,7 +152,7 @@ export const Route = createFileRoute("/product/$id")({
               },
               {
                 property: "og:image:alt",
-                content: product.name,
+                content: productName,
               },
             ]
           : []),
@@ -174,7 +176,7 @@ export const Route = createFileRoute("/product/$id")({
               },
               {
                 name: "twitter:image:alt",
-                content: product.name,
+                content: productName,
               },
             ]
           : []),
@@ -406,7 +408,7 @@ function Product() {
   return (
     <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 md:grid-cols-2">
       <ProductGallery
-        name={p.name}
+        name={cleanProductLine(p.name) || p.name}
         galleryUrls={p.gallery ?? null}
         mainImageUrl={p.image_url}
       />
@@ -433,7 +435,7 @@ function Product() {
           </button>
         </div>
 
-        <h1 className="text-3xl font-bold">{p.name}</h1>
+        <h1 className="text-3xl font-bold">{cleanProductLine(p.name) || p.name}</h1>
 
         <div className="flex flex-wrap items-baseline gap-3">
           <p className="text-2xl font-bold text-gold">
@@ -463,7 +465,7 @@ function Product() {
               Product details
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
-              {p.description}
+              {cleanProductText(p.description)}
             </p>
           </div>
         )}
