@@ -24,6 +24,8 @@ import { AccountPage, accountHead } from "@/components/AccountPage";
 import { BRAND } from "@/lib/brand";
 import { supabase } from "@/integrations/supabase/client";
 import { WalletRewardsPanel } from "@/components/wallet/WalletRewardsPanel";
+import { fetchQPointsSummary } from "@/lib/q-points";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { WalletEnrollmentWizard } from "@/components/wallet/WalletEnrollmentWizard";
 import { resolveWalletEntryState } from "@/lib/wallet-enrollment";
 
@@ -355,22 +357,28 @@ function WalletPage() {
         const name = profile?.full_name?.trim() || metadataName;
         setFirstName(name.split(/\s+/)[0] || "there");
 
-        const { data: rewards, error: rewardsLoadError } = await supabase
-          .from("reward_points")
-          .select("points, status")
-          .eq("user_id", user.id);
-        if (rewardsLoadError) throw rewardsLoadError;
+        // Q Points v2: the available balance comes from the backend summary
+        // (approved/active v2 only). Pending v2 rewards are shown separately and
+        // legacy rewards are never added to the Q Points balance.
+        const [summary, pendingResult] = await Promise.all([
+          fetchQPointsSummary(),
+          (supabase as unknown as SupabaseClient)
+            .from("reward_points")
+            .select("points, status")
+            .eq("user_id", user.id)
+            .eq("program_version", "v2")
+            .eq("status", "pending"),
+        ]);
+        if (pendingResult.error) throw pendingResult.error;
         if (!active) return;
 
-        const totals = ((rewards ?? []) as { points: number | null; status: string }[]).reduce(
-          (sum, row) => {
-            const points = Number(row.points) || 0;
-            if (row.status === "approved" || row.status === "active") sum.approved += points;
-            else if (row.status === "pending") sum.pending += points;
-            return sum;
-          },
-          { approved: 0, pending: 0 },
-        );
+        const totals = {
+          approved: summary.totalPoints,
+          pending: ((pendingResult.data ?? []) as { points: number | null }[]).reduce(
+            (sum, row) => sum + (Number(row.points) || 0),
+            0,
+          ),
+        };
         setRewardTotals(totals);
         setRewardsError(false);
       } catch (err) {
