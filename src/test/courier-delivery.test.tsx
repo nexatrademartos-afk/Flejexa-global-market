@@ -3,13 +3,29 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { nextCourierAction, sanitisePinInput, deliveryEventLabel } from "@/lib/courier-delivery";
 
 const JOB = "11111111-2222-4333-8444-555555555555";
-const ORDER = "66666666-7777-4888-9999-000000000000";
 
 const mocks = vi.hoisted(() => {
   const state = {
     job: { status: "arrived" } as Record<string, unknown>,
     confirmation: null as Record<string, unknown> | null,
     rpcResults: [] as { data: unknown; error: unknown }[],
+    details: {
+      data: [
+        {
+          delivery_id: "11111111-2222-4333-8444-555555555555",
+          order_reference: "#FJX-TEST-1",
+          recipient_name: "Test Customer",
+          recipient_phone: "0820000000",
+          destination_address: "1 Main Road",
+          parcel_summary: "Socks × 2",
+          courier_earning_cents: 4500,
+          distance_km: 3.2,
+          warehouse_name: null,
+          warehouse_address: null,
+        },
+      ],
+      error: null,
+    } as { data: unknown; error: unknown },
     calls: [] as { table: string; filters: [string, string, unknown][] }[],
   };
   const builder = (table: string) => {
@@ -24,20 +40,6 @@ const mocks = vi.hoisted(() => {
               order_id: "66666666-7777-4888-9999-000000000000",
               created_at: "2026-12-09T08:00:00Z",
               ...state.job,
-            },
-          ],
-          error: null,
-        };
-      if (table === "orders")
-        return {
-          data: [
-            {
-              id: "66666666-7777-4888-9999-000000000000",
-              order_reference: "#FJX-TEST-1",
-              items: [{ name: "Socks", quantity: 2 }],
-              customer_name: "Test Customer",
-              customer_address: "1 Main Road",
-              customer_phone: "0820000000",
             },
           ],
           error: null,
@@ -60,7 +62,12 @@ const mocks = vi.hoisted(() => {
   };
   const supabase = {
     from: vi.fn((t: string) => builder(t)),
-    rpc: vi.fn(async () => state.rpcResults.shift() ?? { data: null, error: null }),
+    // Detail reads are routed separately so action RPC queues stay in order.
+    rpc: vi.fn(async (name: string) =>
+      name === "courier_get_assigned_delivery_details"
+        ? state.details
+        : (state.rpcResults.shift() ?? { data: null, error: null }),
+    ),
   };
   return { state, supabase };
 });
@@ -92,6 +99,7 @@ describe("Courier dashboard", () => {
     mocks.state.confirmation = null;
     mocks.state.rpcResults = [];
     mocks.state.calls = [];
+    mocks.state.details.error = null;
     mocks.supabase.rpc.mockClear();
   });
 
@@ -101,6 +109,57 @@ describe("Courier dashboard", () => {
     const jobCall = mocks.state.calls.find((c) => c.table === "delivery_jobs")!;
     expect(jobCall.filters).toContainEqual(["eq", "assigned_courier_id", "courier-1"]);
     expect(screen.queryByText(JOB)).toBeNull();
+    // Customer details come from the restricted RPC, never a direct orders read.
+    expect(mocks.state.calls.some((c) => c.table === "orders")).toBe(false);
+    expect(mocks.supabase.rpc).toHaveBeenCalledWith("courier_get_assigned_delivery_details", {
+      p_delivery_id: JOB,
+    });
+    expect(screen.getByText(/R\s?45[.,]00/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Open in Maps/ }).getAttribute("href")).toContain(
+      encodeURIComponent("1 Main Road"),
+    );
+  });
+
+  it("shows a permission error from the details RPC without hiding the job", async () => {
+    mocks.state.details = {
+      data: null,
+      error: { message: "permission denied for delivery", code: "42501" },
+    };
+    render(<CourierDashboard userId="courier-1" />);
+    expect(await screen.findByText(/permission denied for delivery/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Request verification PIN" })).toBeTruthy();
+    mocks.state.details = {
+      data: [
+        {
+          delivery_id: JOB,
+          order_reference: "#FJX-TEST-1",
+          destination_address: "1 Main Road",
+          courier_earning_cents: 4500,
+        },
+      ],
+      error: null,
+    };
+  });
+
+  it("keeps legacy uncontrolled jobs read-only", async () => {
+    mocks.state.job = { status: "assigned", fulfillment_state: "legacy_uncontrolled" };
+    render(<CourierDashboard userId="courier-1" />);
+    fireEvent.click(await screen.findByText(/Finished & historical deliveries \(1\)/));
+    expect(screen.getByText(/historical delivery record/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Accept delivery" })).toBeNull();
+    expect(mocks.supabase.rpc).not.toHaveBeenCalledWith(
+      "courier_advance_delivery",
+      expect.anything(),
+    );
+  });
+
+  it("sends warehouse deliveries to collection verification instead of self-marking pickup", async () => {
+    mocks.state.job = { status: "accepted", warehouse_id: "w1" };
+    const onOpen = vi.fn();
+    render(<CourierDashboard userId="courier-1" onOpenCollection={onOpen} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open collection verification" }));
+    expect(onOpen).toHaveBeenCalledWith(JOB);
+    expect(screen.queryByRole("button", { name: /picked up/i })).toBeNull();
   });
 
   it("reuses the request ID when a PIN request is retried after an error", async () => {
@@ -113,10 +172,15 @@ describe("Courier dashboard", () => {
     expect(await screen.findByText("Network error")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Request verification PIN" }));
     expect(await screen.findByText(/PIN request sent/)).toBeTruthy();
-    const [first, second] = mocks.supabase.rpc.mock.calls as unknown as [
-      string,
-      { p_request_id: string; p_delivery_id: string },
-    ][];
+    const [first, second] = (
+      mocks.supabase.rpc.mock.calls as unknown as [
+        string,
+        { p_request_id: string; p_delivery_id: string },
+      ][]
+    ).filter((c) => c[0] === "courier_request_delivery_pin") as [
+      [string, { p_request_id: string; p_delivery_id: string }],
+      [string, { p_request_id: string; p_delivery_id: string }],
+    ];
     expect(first[0]).toBe("courier_request_delivery_pin");
     expect(first[1].p_delivery_id).toBe(JOB);
     expect(second[1].p_request_id).toBe(first[1].p_request_id);
