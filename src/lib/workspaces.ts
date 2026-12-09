@@ -1,4 +1,5 @@
-// The eight core NEXA workspaces. No other dashboards exist; extra areas are modules.
+
+// The eight core FLEJEXA workspaces. No other dashboards exist; extra areas are modules.
 export type WorkspaceKey =
   | "customer" | "partner" | "delivery" | "commission"
   | "admin" | "ceo" | "finance" | "security";
@@ -23,24 +24,26 @@ export const WORKSPACES: Workspace[] = [
   },
   {
     key: "partner", name: "Business Partner", short: "BP",
-    description: "Shops, brands and businesses selling under NEXA.",
+    description: "Shops, brands and businesses selling under FLEJEXA.",
     access: "Requires an approved business application.",
     modules: [
-      { name: "Business profile & verification", note: "NEXA reviews and approves each business account.", status: "planned" },
-      { name: "Product listings", note: "Each listing is reviewed by NEXA before going live.", status: "planned" },
-      { name: "Fulfilment options", note: "Own fulfilment, NEXA pickup/delivery, NEXA warehouse or approved third-party courier.", status: "planned" },
+      { name: "Business profile & verification", note: "FLEJEXA reviews and approves each business account.", status: "planned" },
+      { name: "Product listings", note: "Each listing is reviewed by FLEJEXA before going live.", status: "planned" },
+      { name: "Fulfilment options", note: "Own fulfilment, FLEJEXA pickup/delivery, FLEJEXA warehouse or approved third-party courier.", status: "planned" },
       { name: "Orders & returns", note: "Orders routed to this partner.", status: "planned" },
       { name: "Payouts & statements", note: "Settled by Finance.", status: "planned" },
       { name: "B2B wholesale pricing", note: "Tiered pricing for business buyers.", status: "planned" },
     ],
   },
   {
-    key: "delivery", name: "Delivery", short: "DL",
-    description: "Assigned pickups, drop-offs and proof of delivery.",
-    access: "Requires an approved delivery application.",
+    key: "delivery",
+    name: "Delivery",
+    short: "DL",
+    description: "Courier registration, verification, assigned pickups, drop-offs and proof of delivery.",
+    access: "Requires courier registration and backend verification approval.",
     modules: [
-      { name: "Assigned jobs", note: "Pickups and drop-offs assigned by NEXA.", status: "planned" },
-      { name: "Route & navigation", note: "Mobile-first route view.", status: "planned" },
+      { name: "Assigned jobs", note: "Available only to verified FleJexa couriers.", status: "planned" },
+      { name: "Route & navigation", note: "Mobile-first route view for authorised couriers.", status: "planned" },
       { name: "Proof of delivery", note: "Photo / code confirmation.", status: "planned" },
       { name: "Earnings history", note: "Shown only from verified records.", status: "planned" },
     ],
