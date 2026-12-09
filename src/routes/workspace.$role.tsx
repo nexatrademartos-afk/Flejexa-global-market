@@ -27,8 +27,7 @@ import { CeoDashboard } from "@/components/ceo/CeoDashboard";
 import { FinanceCommandCentre } from "@/components/finance/FinanceCommandCentre";
 import { FINANCE_ACCESS_ROLES } from "@/lib/finance-command";
 import { AdminPage, type AdminTab } from "@/routes/admin";
-import { CourierDashboard } from "@/components/delivery/CourierDashboard";
-import { CourierWelcome } from "@/components/delivery/CourierWelcome";
+import { DeliveryServiceWorkspace } from "@/components/delivery/service/DeliveryServiceWorkspace";
 
 type AccessState =
   | { status: "checking" }
@@ -625,12 +624,12 @@ function StandardWorkspace({
   if (workspace.key === "delivery") {
     return (
       <>
-        <CourierWelcome
+        <DeliveryServiceWorkspace
+          userId={access.userId}
           name={access.name}
           accountCode={roleDisplayCode(access.accountCode, "delivery")}
+          footer={<SwitchWorkspaceSection access={access} current="delivery" />}
         />
-        <CourierDashboard userId={access.userId} />
-        <SwitchWorkspaceSection access={access} current="delivery" />
       </>
     );
   }
