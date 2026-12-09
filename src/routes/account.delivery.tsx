@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AccountPage, accountHead } from "@/components/AccountPage";
 import { supabase } from "@/integrations/supabase/client";
+import { deliveryEventLabel } from "@/lib/courier-delivery";
 import {
   AlertCircle,
   ArrowRight,
@@ -144,25 +145,8 @@ const jobStatusStyle = (status: string) => {
   return "border-gold/40 bg-gold/10 text-gold";
 };
 
-const eventLabel = (event: string) => {
-  const labels: Record<string, string> = {
-    created: "Delivery record created",
-    courier_assigned: "Courier assigned",
-    courier_accepted: "Courier accepted the delivery",
-    picked_up: "Parcel collected",
-    out_for_delivery: "Parcel is out for delivery",
-    arrived: "Courier arrived",
-    otp_issued: "Receipt verification code requested",
-    otp_verified: "Receipt verification completed",
-    customer_accepted: "Customer confirmed receipt",
-    completed: "Delivery completed",
-    failed: "Delivery attempt failed",
-    disputed: "Delivery issue reported",
-    cancelled: "Delivery cancelled",
-  };
-
-  return labels[event] || event.replace(/_/g, " ");
-};
+// Shared labels, including delivery_pin_requested / delivery_pin_verified / delivery_pin_attempt_failed.
+const eventLabel = (event: string) => deliveryEventLabel(event);
 
 const readItemNames = (value: unknown) => {
   if (!Array.isArray(value)) return [];
@@ -215,7 +199,6 @@ const [pinNow, setPinNow] = useState(Date.now());
   const [actionSuccess, setActionSuccess] = useState("");
   const [busyDelivery, setBusyDelivery] = useState<string | null>(null);
 
-  const [codes, setCodes] = useState<Record<string, string>>({});
   const [conditions, setConditions] = useState<
     Record<string, ReceiptCondition>
   >({});
@@ -223,13 +206,22 @@ const [pinNow, setPinNow] = useState(Date.now());
   const [issueNotes, setIssueNotes] = useState<Record<string, string>>({});
   const [showIssueForm, setShowIssueForm] = useState<string | null>(null);
 
-  const loadDeliveries = useCallback(async (showRefresh = false) => {
-    if (showRefresh) setRefreshing(true);
-    else setLoading(true);
+  const loadInFlight = useRef(false);
 
-    setError("");
-    setActionError("");
-    setActionSuccess("");
+  // showRefresh: manual refresh. silent: background refresh that keeps
+  // messages and the current list on screen and never overlaps another load.
+  const loadDeliveries = useCallback(async (showRefresh = false, silent = false) => {
+    if (silent && loadInFlight.current) return;
+    loadInFlight.current = true;
+
+    if (!silent) {
+      if (showRefresh) setRefreshing(true);
+      else setLoading(true);
+
+      setError("");
+      setActionError("");
+      setActionSuccess("");
+    }
 
     try {
       const {
@@ -418,20 +410,56 @@ const [pinNow, setPinNow] = useState(Date.now());
 
       setDeliveries(records);
     } catch (err) {
-      setDeliveries([]);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "We couldn't load your delivery information. Please try again.",
-      );
+      if (!silent) {
+        setDeliveries([]);
+        setError(
+          err instanceof Error
+            ? err.message
+            : "We couldn't load your delivery information. Please try again.",
+        );
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      loadInFlight.current = false;
+      if (!silent) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void loadDeliveries();
+  }, [loadDeliveries]);
+
+  // Automatic refresh so the customer sees the courier's PIN request and
+  // verification without reloading. Faster while a courier is at the door,
+  // slower for other active deliveries, paused when the tab is hidden.
+  const awaitingHandover = deliveries.some(
+    (d) => d.job.status === "arrived" && !d.confirmation?.customer_accepted_at,
+  );
+  const hasActiveDelivery = deliveries.some((d) =>
+    ["assigned", "accepted", "picked_up", "out_for_delivery", "arrived"].includes(d.job.status),
+  );
+  const pollMs = awaitingHandover ? 10000 : hasActiveDelivery ? 30000 : 0;
+
+  useEffect(() => {
+    if (!pollMs) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadDeliveries(false, true);
+    }, pollMs);
+    return () => window.clearInterval(timer);
+  }, [pollMs, loadDeliveries]);
+
+  useEffect(() => {
+    const onReturn = () => {
+      if (document.visibilityState === "visible") void loadDeliveries(false, true);
+    };
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
+    return () => {
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
+    };
   }, [loadDeliveries]);
 
 useEffect(() => {
@@ -457,49 +485,6 @@ useEffect(() => {
         .length,
     [deliveries],
   );
-
-  async function verifyReceiptCode(deliveryId: string) {
-    const code = (codes[deliveryId] || "").trim();
-
-    if (!/^\d{6}$/.test(code)) {
-      setActionError("Enter the six-digit verification code.");
-      return;
-    }
-
-    setBusyDelivery(deliveryId);
-    setActionError("");
-    setActionSuccess("");
-
-    try {
-      const { data, error: rpcError } = await db.rpc(
-        "verify_delivery_email_otp",
-        {
-          p_delivery_id: deliveryId,
-          p_code: code,
-        },
-      );
-
-      if (rpcError) throw rpcError;
-
-      if (data !== true) {
-        throw new Error(
-          "The code was not accepted. Check it and try again.",
-        );
-      }
-
-      setActionSuccess(
-        "Your verification code is confirmed. You can now record the parcel condition.",
-      );
-
-      await loadDeliveries(true);
-    } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : "Code verification failed.",
-      );
-    } finally {
-      setBusyDelivery(null);
-    }
-  }
 
   async function acceptReceipt(deliveryId: string) {
     const condition = conditions[deliveryId] || "good";
@@ -948,53 +933,22 @@ useEffect(() => {
                     </div>
 
                     <p className="text-xs leading-5 text-muted-foreground">
-                      Before confirming receipt, verify the one-time code
-                      supplied to your verified email address. The code
-                      sending service is still being connected. This page
-                      will not claim a code has been sent.
+                      Once your courier has verified your delivery PIN, you
+                      can record the parcel condition and confirm receipt
+                      here. This page updates automatically.
                     </p>
 
                     {!isVerified ? (
-                      <div className="space-y-2">
-                        <label
-                          htmlFor={`delivery-code-${job.id}`}
-                          className="text-xs font-semibold"
-                        >
-                          Six-digit verification code
-                        </label>
-                        <input
-                          id={`delivery-code-${job.id}`}
-                          inputMode="numeric"
-                          autoComplete="one-time-code"
-                          maxLength={6}
-                          value={codes[job.id] || ""}
-                          onChange={(event) =>
-                            setCodes((previous) => ({
-                              ...previous,
-                              [job.id]: event.target.value
-                                .replace(/\D/g, "")
-                                .slice(0, 6),
-                            }))
-                          }
-                          placeholder="Enter your code"
-                          className="field"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => void verifyReceiptCode(job.id)}
-                          disabled={busyDelivery === job.id}
-                          className="btn btn-primary w-full"
-                        >
-                          {busyDelivery === job.id
-                            ? "Verifying..."
-                            : "Verify receipt code"}
-                        </button>
-                      </div>
+                      <p className="flex items-start gap-2 rounded-lg bg-background/70 p-3 text-xs leading-5 text-muted-foreground">
+                        <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+                        Waiting for your courier to verify your delivery PIN.
+                        You don't need to enter a code here.
+                      </p>
                     ) : (
                       <div className="space-y-3">
                         <p className="flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                           <CheckCircle2 className="h-4 w-4" />
-                          Verification successful
+                          Your courier verified your delivery PIN
                         </p>
 
                         <div>

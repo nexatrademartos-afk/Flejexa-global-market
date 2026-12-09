@@ -27,6 +27,8 @@ import { CeoDashboard } from "@/components/ceo/CeoDashboard";
 import { FinanceCommandCentre } from "@/components/finance/FinanceCommandCentre";
 import { FINANCE_ACCESS_ROLES } from "@/lib/finance-command";
 import { AdminPage, type AdminTab } from "@/routes/admin";
+import { CourierDashboard } from "@/components/delivery/CourierDashboard";
+import { CourierWelcome } from "@/components/delivery/CourierWelcome";
 
 type AccessState =
   | { status: "checking" }
@@ -620,6 +622,19 @@ function StandardWorkspace({
   workspace: NonNullable<ReturnType<typeof getWorkspace>>;
   access: Extract<AccessState, { status: "allowed" }>;
 }) {
+  if (workspace.key === "delivery") {
+    return (
+      <>
+        <CourierWelcome
+          name={access.name}
+          accountCode={roleDisplayCode(access.accountCode, "delivery")}
+        />
+        <CourierDashboard userId={access.userId} />
+        <SwitchWorkspaceSection access={access} current="delivery" />
+      </>
+    );
+  }
+
   return (
     <>
       <header className="overflow-hidden rounded-3xl border border-gold/40 bg-ink p-6 text-ink-foreground md:p-9">
@@ -696,7 +711,19 @@ function StandardWorkspace({
           </div>
         )}
       </section>
+      <SwitchWorkspaceSection access={access} current={workspace.key} />
+    </>
+  );
+}
 
+function SwitchWorkspaceSection({
+  access,
+  current,
+}: {
+  access: Extract<AccessState, { status: "allowed" }>;
+  current: WorkspaceKey;
+}) {
+  return (
       <section className="surface rounded-2xl border p-5">
         <h2 className="font-bold">Switch workspace</h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -706,7 +733,7 @@ function StandardWorkspace({
 
         <div className="mt-4 flex flex-wrap gap-3">
           {access.roles.map((role) =>
-            role === workspace.key ? null : role === "customer" ? (
+            role === current ? null : role === "customer" ? (
               <Link
                 key={role}
                 to="/account"
@@ -730,6 +757,5 @@ function StandardWorkspace({
           </a>
         </div>
       </section>
-    </>
   );
 }
