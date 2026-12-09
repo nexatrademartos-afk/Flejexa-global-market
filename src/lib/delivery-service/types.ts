@@ -85,8 +85,8 @@ export type CourierWallet = {
 export type CourierProfileInput = {
   p_legal_first_name: string;
   p_legal_last_name: string;
-  p_profile_photo_path: string | null;
-  p_vehicle_type: string | null;
+  p_profile_photo_path: string;
+  p_vehicle_type: string;
   p_vehicle_make_model: string | null;
   p_vehicle_registration: string | null;
   p_licence_expiry_date: string | null;
