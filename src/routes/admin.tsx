@@ -1069,7 +1069,293 @@ if (imageUploadError) {
 
   function renderProducts() {
     return <div className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Products</h2><p className="mt-1 text-sm text-muted-foreground">Add and manage live product listings, pricing, stock and up to five images.</p></div><button className="btn btn-primary" type="button" onClick={() => { setForm(emptyForm); setEditingId(null); setShowProductForm(true); }}><Plus className="mr-2 h-4 w-4" />Add product</button></div>
-      {showProductForm && <form onSubmit={saveProduct} className={`${panelClass} space-y-4`}><div className="flex items-center justify-between"><h3 className="text-lg font-semibold">{editingId ? "Edit product" : "Add product"}</h3><button type="button" className={buttonClass} onClick={resetProductForm}>Close</button></div><div className="grid gap-4 sm:grid-cols-2"><label className="grid gap-1 text-sm">Product name *<input required className="field" value={form.name} onChange={(e) => { const name = e.target.value; updateForm("name", name); if (!editingId) updateForm("slug", makeSlug(name)); }} /></label><label className="grid gap-1 text-sm">URL slug *<input required className="field" value={form.slug} onChange={(e) => updateForm("slug", makeSlug(e.target.value))} /></label><label className="grid gap-1 text-sm">Price (ZAR) *<input required type="number" min="0.01" step="0.01" className="field" value={form.price} onChange={(e) => updateForm("price", e.target.value)} /></label><label className="grid gap-1 text-sm">Compare-at price<input type="number" min="0" step="0.01" className="field" value={form.compare_at_price} onChange={(e) => updateForm("compare_at_price", e.target.value)} /></label><label className="grid gap-1 text-sm">Stock *<input required type="number" min="0" step="1" className="field" value={form.stock} onChange={(e) => updateForm("stock", e.target.value)} /></label><label className="grid gap-1 text-sm">SKU<input className="field" value={form.sku} onChange={(e) => updateForm("sku", e.target.value)} /></label><label className="grid gap-1 text-sm">Category<select className="field" value={form.category_id} onChange={(e) => updateForm("category_id", e.target.value)}><option value="">No category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label></div><label className="grid gap-1 text-sm">Description<textarea rows={4} className="field" value={form.description} onChange={(e) => updateForm("description", e.target.value)} /></label><section><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold">Product images ({form.gallery_urls.length}/{MAX_PRODUCT_IMAGES})</p><p className="text-xs text-muted-foreground">Upload up to five images. The first image is the primary image.</p></div><label className="btn btn-outline cursor-pointer"><ImagePlus className="mr-2 h-4 w-4" />{uploadingImages ? "Uploading…" : "Upload images"}<input type="file" accept="image/*" multiple disabled={uploadingImages || form.gallery_urls.length >= MAX_PRODUCT_IMAGES} className="hidden" onChange={(e) => { void uploadProductImages(e.target.files); e.currentTarget.value = ""; }} /></label></div><div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">{form.gallery_urls.map((path, index) => <div key={`${path}-${index}`} className="relative aspect-square overflow-hidden rounded-xl border"><img src={getProductImageUrl(path)} alt={`Product image ${index + 1}`} className="h-full w-full object-cover" /><span className="absolute bottom-1 left-1 rounded bg-black/70 px-2 py-1 text-[10px] text-white">{index === 0 ? "Primary" : `Image ${index + 1}`}</span><button type="button" aria-label="Remove image" onClick={() => removeProductImage(path)} className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/80 text-white"><X className="h-4 w-4" /></button></div>)}</div></section><div className="flex flex-wrap gap-4"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_active} onChange={(e) => updateForm("is_active", e.target.checked)} />Published</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_featured} onChange={(e) => updateForm("is_featured", e.target.checked)} />Featured</label></div><div className="flex flex-wrap gap-2"><button className="btn btn-primary" disabled={saving || uploadingImages}>{saving ? "Saving…" : editingId ? "Save product" : "Create product"}</button><button className={buttonClass} type="button" onClick={resetProductForm}>Cancel</button></div></form>}
+     
+      {showProductForm && (
+        <form onSubmit={saveProduct} className={`${panelClass} space-y-4`}>
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-semibold">
+              {editingId ? "Edit product" : "Add product"}
+            </h3>
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={resetProductForm}
+            >
+              Close
+            </button>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="grid gap-1 text-sm">
+              Product name *
+              <input
+                required
+                className="field"
+                value={form.name}
+                onChange={(e) => {
+                  const name = e.target.value;
+                  updateForm("name", name);
+                  if (!editingId) updateForm("slug", makeSlug(name));
+                }}
+              />
+            </label>
+
+            <label className="grid gap-1 text-sm">
+              URL slug *
+              <input
+                required
+                className="field"
+                value={form.slug}
+                onChange={(e) => updateForm("slug", makeSlug(e.target.value))}
+              />
+            </label>
+
+            <label className="grid gap-1 text-sm">
+              Price (ZAR) *
+              <input
+                required
+                type="number"
+                min="0.01"
+                step="0.01"
+                className="field"
+                value={form.price}
+                onChange={(e) => updateForm("price", e.target.value)}
+              />
+            </label>
+
+            <label className="grid gap-1 text-sm">
+              Compare-at price
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                className="field"
+                value={form.compare_at_price}
+                onChange={(e) => updateForm("compare_at_price", e.target.value)}
+              />
+            </label>
+
+            <label className="grid gap-1 text-sm">
+              Stock *
+              <input
+                required
+                type="number"
+                min="0"
+                step="1"
+                className="field"
+                value={form.stock}
+                onChange={(e) => updateForm("stock", e.target.value)}
+              />
+            </label>
+
+            <label className="grid gap-1 text-sm">
+              SKU
+              <input
+                className="field"
+                value={form.sku}
+                onChange={(e) => updateForm("sku", e.target.value)}
+              />
+            </label>
+
+            <label className="grid gap-1 text-sm">
+              Category
+              <select
+                className="field"
+                value={form.category_id}
+                onChange={(e) => updateForm("category_id", e.target.value)}
+              >
+                <option value="">No category</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <label className="grid gap-1 text-sm">
+            Description
+            <textarea
+              rows={4}
+              className="field"
+              value={form.description}
+              onChange={(e) => updateForm("description", e.target.value)}
+            />
+          </label>
+
+          <section>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold">
+                  Product images ({form.gallery_urls.length}/{MAX_PRODUCT_IMAGES})
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Upload up to five images. The first image is the primary image.
+                </p>
+              </div>
+
+              <label className="btn btn-outline cursor-pointer">
+                <ImagePlus className="mr-2 h-4 w-4" />
+                {uploadingImages ? "Uploading…" : "Upload images"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={
+                    uploadingImages ||
+                    form.gallery_urls.length >= MAX_PRODUCT_IMAGES
+                  }
+                  className="hidden"
+                  onChange={(e) => {
+                    void uploadProductImages(e.target.files);
+                    e.currentTarget.value = "";
+                  }}
+                />
+              </label>
+            </div>
+
+            {(uploadingImages || imageUploadError || imageUploadSummary) && (
+              <div
+                className="mt-4 space-y-3 rounded-xl border border-border bg-muted/30 p-3"
+                aria-live="polite"
+              >
+                <div>
+                  <p className="text-sm font-semibold">
+                    Image upload progress
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {uploadingImages
+                      ? "Please wait while your images are processed."
+                      : imageUploadError
+                        ? "Some images could not be completed. See the details below."
+                        : "All selected images have passed verification."}
+                  </p>
+                </div>
+
+                {imageUploadStatuses.map((status) => (
+                  <div
+                    key={status.id}
+                    className="rounded-lg border border-border p-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="max-w-full truncate text-sm font-medium">
+                        {status.name}
+                      </p>
+
+                      <span
+                        className={`text-xs font-semibold ${
+                          status.stage === "failed"
+                            ? "text-red-400"
+                            : status.stage === "verified"
+                              ? "text-emerald-400"
+                              : "text-foreground"
+                        }`}
+                      >
+                        {getImageUploadStageLabel(status.stage)}
+                      </span>
+                    </div>
+
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Original: {formatImageUploadBytes(status.originalBytes)}
+                      {status.compressedBytes !== undefined &&
+                        ` · Compressed: ${formatImageUploadBytes(status.compressedBytes)}`}
+                    </p>
+
+                    {status.error && (
+                      <p className="mt-2 text-xs text-red-400">
+                        {status.error}
+                      </p>
+                    )}
+                  </div>
+                ))}
+
+                {imageUploadSummary && (
+                  <div className="border-t border-border pt-3 text-sm">
+                    <p className="font-semibold">Combined image sizes</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Original total:{" "}
+                      {formatImageUploadBytes(imageUploadSummary.originalBytes)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Compressed total:{" "}
+                      {formatImageUploadBytes(imageUploadSummary.compressedBytes)}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+              {form.gallery_urls.map((path, index) => (
+                <div
+                  key={`${path}-${index}`}
+                  className="relative aspect-square overflow-hidden rounded-xl border"
+                >
+                  <img
+                    src={getProductImageUrl(path)}
+                    alt={`Product image ${index + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute bottom-1 left-1 rounded bg-black/70 px-2 py-1 text-[10px] text-white">
+                    {index === 0 ? "Primary" : `Image ${index + 1}`}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Remove image"
+                    onClick={() => removeProductImage(path)}
+                    className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/80 text-white"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <div className="flex flex-wrap gap-4">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.is_active}
+                onChange={(e) => updateForm("is_active", e.target.checked)}
+              />
+              Published
+            </label>
+
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.is_featured}
+                onChange={(e) => updateForm("is_featured", e.target.checked)}
+              />
+              Featured
+            </label>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="btn btn-primary"
+              disabled={saving || uploadingImages}
+            >
+              {saving
+                ? "Saving…"
+                : editingId
+                  ? "Save product"
+                  : "Create product"}
+            </button>
+
+            <button
+              className={buttonClass}
+              type="button"
+              onClick={resetProductForm}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+ 
       <div className="flex flex-wrap gap-2"><input className="field min-w-56 flex-1" value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search products or SKU" /><select className="field w-auto" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="all">All products</option><option value="published">Published</option><option value="draft">Unpublished</option><option value="low-stock">Low stock</option><option value="out-of-stock">Out of stock</option></select><button className={buttonClass} type="button" onClick={() => void loadProducts()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</button></div>
       {loadingProducts || loadingModule ? <div className={panelClass}>Loading products…</div> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{filteredProducts.map((product) => { const gallery = Array.isArray(product.gallery) ? product.gallery.filter((item): item is string => typeof item === "string") : []; const images = gallery.length ? gallery : product.image_url ? [product.image_url] : []; return <article key={product.id} className="surface overflow-hidden rounded-2xl border"><button type="button" className="block aspect-[4/3] w-full bg-muted" onClick={() => { setPreviewProduct(product); setPreviewImageIndex(0); }}>{images[0] ? <img src={getProductImageUrl(images[0])} alt={product.name} className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center"><Package className="h-12 w-12 text-muted-foreground" /></span>}</button><div className="space-y-2 p-4"><div className="flex items-start justify-between gap-2"><h3 className="font-semibold">{product.name}</h3><span className={`rounded-full px-2 py-1 text-xs ${product.is_active ? "bg-emerald-500/10 text-emerald-400" : "bg-muted text-muted-foreground"}`}>{product.is_active ? "Published" : "Draft"}</span></div><p className="text-lg font-bold text-gold">{currency(Number(product.price))}</p><p className="text-xs text-muted-foreground">Stock {product.stock} · {images.length} image(s){product.sku ? ` · ${product.sku}` : ""}</p><div className="flex flex-wrap gap-2 pt-2"><button type="button" className={buttonClass} onClick={() => startEditing(product)}>Edit</button><button type="button" className={buttonClass} onClick={() => void toggleProduct(product, "is_active")}>{product.is_active ? "Unpublish" : "Publish"}</button><button type="button" className={buttonClass} onClick={() => void deleteProduct(product)}>Delete</button></div></div></article>; })}</div>}{!filteredProducts.length && !loadingProducts && <div className={panelClass}>No products match the current filters.</div>}
       {previewProduct && <ProductPreview product={previewProduct} index={previewImageIndex} setIndex={setPreviewImageIndex} onClose={() => setPreviewProduct(null)} onEdit={() => { startEditing(previewProduct); setPreviewProduct(null); }} currency={currency} />}
