@@ -514,167 +514,129 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
     }));
   }
 
-  
   async function uploadProductImages(files: FileList | null) {
-    if (!files?.length) return;
+  if (!files?.length) return;
 
-    const selected = Array.from(files);
-    const remaining = MAX_PRODUCT_IMAGES - form.gallery_urls.length;
+  const selected = Array.from(files);
+  const remaining =
+    MAX_PRODUCT_IMAGES -
+    form.gallery_urls.length -
+    pendingProductImages.length;
 
-    if (selected.length > remaining) {
-      setErrorMessage(
-        `You can add only ${remaining} more image(s). The limit is five per product.`,
-      );
-      return;
-    }
-
-    setUploadingImages(true);
-    setErrorMessage("");
-    setMessage("");
-    setImageUploadError(false);
-    setImageUploadSummary(null);
-
-    const batch = selected.map((file) => ({
-      id: crypto.randomUUID(),
-      file,
-    }));
-
-    setImageUploadStatuses(
-      batch.map(({ id, file }) => ({
-        id,
-        name: file.name,
-        stage: "queued" as ImageUploadStage,
-        originalBytes: file.size,
-      })),
+  if (selected.length > remaining) {
+    setErrorMessage(
+      `You can add only ${remaining} more image(s). The limit is five per product.`,
     );
+    return;
+  }
 
-    const verifiedPaths: string[] = [];
-    let totalOriginalBytes = 0;
-    let totalCompressedBytes = 0;
-    let failedCount = 0;
+  setUploadingImages(true);
+  setErrorMessage("");
+  setMessage("");
+  setImageUploadError(false);
+  setImageUploadSummary(null);
 
-    function updateImageStatus(
-      id: string,
-      updates: Partial<ProductImageUploadStatus>,
-    ) {
-      setImageUploadStatuses((current) =>
-        current.map((item) =>
-          item.id === id ? { ...item, ...updates } : item,
-        ),
-      );
-    }
+  const batch = selected.map((file) => ({
+    id: crypto.randomUUID(),
+    file,
+  }));
 
-    try {
-      for (const { id, file } of batch) {
-        let currentStage = "compression";
+  setImageUploadStatuses(
+    batch.map(({ id, file }) => ({
+      id,
+      name: file.name,
+      stage: "queued" as ImageUploadStage,
+      originalBytes: file.size,
+    })),
+  );
 
-        totalOriginalBytes += file.size;
+  let totalOriginalBytes = 0;
+  let totalCompressedBytes = 0;
+  let failedCount = 0;
 
-        updateImageStatus(id, { stage: "compressing" });
+  function updateImageStatus(
+    id: string,
+    updates: Partial<ProductImageUploadStatus>,
+  ) {
+    setImageUploadStatuses((current) =>
+      current.map((item) =>
+        item.id === id ? { ...item, ...updates } : item,
+      ),
+    );
+  }
 
-        try {
-          const compressed = await compressProductImage(file);
+  try {
+    for (const { id, file } of batch) {
+      totalOriginalBytes += file.size;
 
-          if (compressed.type !== "image/webp") {
-            throw new Error(
-              "Your browser could not create a WebP image. Please try another browser or image.",
-            );
-          }
+      updateImageStatus(id, { stage: "compressing" });
 
-          if (compressed.size > 150 * 1024) {
-            throw new Error(
-              "The compressed image is larger than 150 KB. Please choose another image.",
-            );
-          }
+      try {
+        const compressed = await compressProductImage(file);
 
-          totalCompressedBytes += compressed.size;
+        if (compressed.type !== "image/webp") {
+          throw new Error("The image could not be prepared as WebP.");
+        }
 
-          updateImageStatus(id, {
-            stage: "compressed",
-            compressedBytes: compressed.size,
-          });
+        if (compressed.size > 150 * 1024) {
+          throw new Error("The prepared image is larger than 150 KB.");
+        }
 
-          const path = `products/${crypto.randomUUID()}.webp`;
+        const previewUrl = URL.createObjectURL(compressed);
 
-          currentStage = "Supabase upload";
-          updateImageStatus(id, { stage: "uploading" });
+        const preparedImage: PendingProductImage = {
+          id,
+          name: file.name,
+          blob: compressed,
+          previewUrl,
+          originalBytes: file.size,
+          compressedBytes: compressed.size,
+        };
 
-          const { error: uploadError } = await supabase.storage
-            .from("store-media")
-            .upload(path, compressed, {
-              contentType: "image/webp",
-              cacheControl: "31536000",
-              upsert: false,
-            });
+        setPendingProductImages((current) => [
+          ...current,
+          preparedImage,
+        ]);
 
-          if (uploadError) throw uploadError;
+        totalCompressedBytes += compressed.size;
 
-          updateImageStatus(id, { stage: "uploaded" });
+        updateImageStatus(id, {
+          stage: "compressed",
+          compressedBytes: compressed.size,
+        });
+      } catch (error) {
+        failedCount += 1;
 
-          currentStage = "verification";
-          updateImageStatus(id, { stage: "verifying" });
-
-          const { data: storedImage, error: verifyError } =
-            await supabase.storage.from("store-media").download(path);
-
-          if (verifyError) {
-            throw new Error(
-              `The image uploaded to Supabase, but verification failed: ${verifyError.message}`,
-            );
-          }
-
-          if (!storedImage || storedImage.size === 0) {
-            throw new Error(
-              "The image uploaded to Supabase, but verification found an empty file.",
-            );
-          }
-
-          updateImageStatus(id, { stage: "verified" });
-          verifiedPaths.push(path);
-        } catch (error) {
-          failedCount += 1;
-
-          const detail =
+        updateImageStatus(id, {
+          stage: "failed",
+          error:
             error instanceof Error
               ? error.message
-              : "An unexpected upload error occurred.";
-
-          updateImageStatus(id, {
-            stage: "failed",
-            error: `Failed during ${currentStage}: ${detail}`,
-          });
-        }
+              : "Image preparation failed.",
+        });
       }
-
-      // Add only successfully verified images to the form.
-if (verifiedPaths.length > 0) {
-  setForm((current) => ({
-    ...current,
-    gallery_urls: [...current.gallery_urls, ...verifiedPaths],
-    image_url: current.image_url || verifiedPaths[0] || "",
-  }));
-}
-
-      setImageUploadSummary({
-  originalBytes: totalOriginalBytes,
-  compressedBytes: totalCompressedBytes,
-});
-
-if (failedCount > 0) {
-  setImageUploadError(true);
-  setErrorMessage(
-    `${failedCount} image(s) failed. Check the upload tracker for the exact stage and error. Successfully verified images have been kept.`,
-  );
-} else {
-  setImageUploadError(false);
-  setMessage(
-    "All images uploaded and verified. Save the product to keep the changes.",
-  );
-}
-    } finally {
-      setUploadingImages(false);
     }
+
+    setImageUploadSummary({
+      originalBytes: totalOriginalBytes,
+      compressedBytes: totalCompressedBytes,
+    });
+
+    if (failedCount > 0) {
+      setImageUploadError(true);
+      setErrorMessage(
+        `${failedCount} image(s) could not be prepared. Successfully prepared images have been kept.`,
+      );
+    } else {
+      setImageUploadError(false);
+      setMessage(
+        "Images prepared successfully in this browser. They have not yet been uploaded to Supabase.",
+      );
+    }
+  } finally {
+    setUploadingImages(false);
   }
+      }
 
   async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1261,7 +1223,7 @@ if (imageUploadError) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-sm font-semibold">
-                  Product images ({form.gallery_urls.length}/{MAX_PRODUCT_IMAGES})
+                  Product images ({form.gallery_urls.length + pendingProductImages.length}/{MAX_PRODUCT_IMAGES})
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Upload up to five images. The first image is the primary image.
@@ -1270,14 +1232,14 @@ if (imageUploadError) {
 
               <label className="btn btn-outline cursor-pointer">
                 <ImagePlus className="mr-2 h-4 w-4" />
-                {uploadingImages ? "Uploading…" : "Upload images"}
+                {uploadingImages ? "Preparing…" : "Upload images"}
                 <input
                   type="file"
                   accept="image/*"
                   multiple
                   disabled={
                     uploadingImages ||
-                    form.gallery_urls.length >= MAX_PRODUCT_IMAGES
+                    form.gallery_urls.length + pendingProductImages.length >= MAX_PRODUCT_IMAGES
                   }
                   className="hidden"
                   onChange={(e) => {
@@ -1383,6 +1345,22 @@ if (imageUploadError) {
                   </button>
                 </div>
               ))}
+              
+            {pendingProductImages.map((image, index) => (
+  <div
+    key={image.id}
+    className="relative aspect-square overflow-hidden rounded-xl border"
+  >
+    <img
+      src={image.previewUrl}
+      alt={image.name}
+      className="h-full w-full object-cover"
+    />
+    <span className="absolute bottom-1 left-1 rounded bg-black/70 px-2 py-1 text-[10px] text-white">
+      Pending image
+    </span>
+  </div>
+))}
             </div>
           </section>
 
