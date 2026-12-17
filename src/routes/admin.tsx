@@ -234,6 +234,33 @@ type ProductImageUploadStatus = {
 
 const MAX_PRODUCT_IMAGES = 5;
 
+    function formatImageUploadBytes(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  if (bytes >= 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+
+  return `${bytes} B`;
+}
+
+function getImageUploadStageLabel(stage: ImageUploadStage): string {
+  const labels: Record<ImageUploadStage, string> = {
+    queued: "Waiting",
+    compressing: "Compressing image",
+    compressed: "Compression successful",
+    uploading: "Uploading to Supabase",
+    uploaded: "Uploaded to Supabase",
+    verifying: "Verifying image",
+    verified: "Verified successfully",
+    failed: "Upload failed",
+  };
+
+  return labels[stage];
+}
+
 function getProductImageUrl(path: string): string {
   if (!path) return "";
   if (/^https?:\/\//i.test(path)) return path;
