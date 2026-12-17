@@ -442,71 +442,167 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
     }));
   }
 
+  
   async function uploadProductImages(files: FileList | null) {
-  if (!files?.length) return;
+    if (!files?.length) return;
 
-  const selected = Array.from(files);
-  const remaining = MAX_PRODUCT_IMAGES - form.gallery_urls.length;
+    const selected = Array.from(files);
+    const remaining = MAX_PRODUCT_IMAGES - form.gallery_urls.length;
 
-  if (selected.length > remaining) {
-    setErrorMessage(
-      `You can add only ${remaining} more image(s). The limit is five per product.`,
-    );
-    return;
-  }
-
-  setUploadingImages(true);
-  setErrorMessage("");
-  setMessage("");
-
-  const uploadedPaths: string[] = [];
-
-  try {
-    for (const file of selected) {
-      const compressed = await compressProductImage(file);
-
-      if (compressed.type !== "image/webp") {
-        throw new Error(
-          "Your browser could not create a WebP image. Please try another browser or image.",
-        );
-      }
-
-      if (compressed.size > 150 * 1024) {
-        throw new Error(
-          "The compressed image is larger than 150 KB. Please choose another image.",
-        );
-      }
-
-      const path = `products/${crypto.randomUUID()}.webp`;
-
-      const { error: uploadError } = await supabase.storage
-        .from("store-media")
-        .upload(path, compressed, {
-          contentType: "image/webp",
-          cacheControl: "31536000",
-          upsert: false,
-        });
-
-      if (uploadError) throw uploadError;
-
-      uploadedPaths.push(path);
-
-      // Confirm that the uploaded object can actually be retrieved.
-      const { data: storedImage, error: verifyError } =
-        await supabase.storage.from("store-media").download(path);
-
-      if (verifyError) {
-        throw new Error(
-          `The image uploaded but could not be verified: ${verifyError.message}`,
-        );
-      }
-
-      if (!storedImage || storedImage.size === 0) {
-        throw new Error(
-          "The uploaded image appears to be empty. Please try again.",
-        );
-      }
+    if (selected.length > remaining) {
+      setErrorMessage(
+        `You can add only ${remaining} more image(s). The limit is five per product.`,
+      );
+      return;
     }
+
+    setUploadingImages(true);
+    setErrorMessage("");
+    setMessage("");
+    setImageUploadError(false);
+    setImageUploadSummary(null);
+
+    const batch = selected.map((file) => ({
+      id: crypto.randomUUID(),
+      file,
+    }));
+
+    setImageUploadStatuses(
+      batch.map(({ id, file }) => ({
+        id,
+        name: file.name,
+        stage: "queued" as ImageUploadStage,
+        originalBytes: file.size,
+      })),
+    );
+
+    const uploadedPaths: string[] = [];
+    let totalOriginalBytes = 0;
+    let totalCompressedBytes = 0;
+    let failedCount = 0;
+
+    function updateImageStatus(
+      id: string,
+      updates: Partial<ProductImageUploadStatus>,
+    ) {
+      setImageUploadStatuses((current) =>
+        current.map((item) =>
+          item.id === id ? { ...item, ...updates } : item,
+        ),
+      );
+    }
+
+    try {
+      for (const { id, file } of batch) {
+        let currentStage = "compression";
+
+        totalOriginalBytes += file.size;
+
+        updateImageStatus(id, { stage: "compressing" });
+
+        try {
+          const compressed = await compressProductImage(file);
+
+          if (compressed.type !== "image/webp") {
+            throw new Error(
+              "Your browser could not create a WebP image. Please try another browser or image.",
+            );
+          }
+
+          if (compressed.size > 150 * 1024) {
+            throw new Error(
+              "The compressed image is larger than 150 KB. Please choose another image.",
+            );
+          }
+
+          totalCompressedBytes += compressed.size;
+
+          updateImageStatus(id, {
+            stage: "compressed",
+            compressedBytes: compressed.size,
+          });
+
+          const path = `products/${crypto.randomUUID()}.webp`;
+
+          currentStage = "Supabase upload";
+          updateImageStatus(id, { stage: "uploading" });
+
+          const { error: uploadError } = await supabase.storage
+            .from("store-media")
+            .upload(path, compressed, {
+              contentType: "image/webp",
+              cacheControl: "31536000",
+              upsert: false,
+            });
+
+          if (uploadError) throw uploadError;
+
+          uploadedPaths.push(path);
+
+          updateImageStatus(id, { stage: "uploaded" });
+
+          currentStage = "verification";
+          updateImageStatus(id, { stage: "verifying" });
+
+          const { data: storedImage, error: verifyError } =
+            await supabase.storage.from("store-media").download(path);
+
+          if (verifyError) {
+            throw new Error(
+              `The image uploaded to Supabase, but verification failed: ${verifyError.message}`,
+            );
+          }
+
+          if (!storedImage || storedImage.size === 0) {
+            throw new Error(
+              "The image uploaded to Supabase, but verification found an empty file.",
+            );
+          }
+
+          updateImageStatus(id, { stage: "verified" });
+        } catch (error) {
+          failedCount += 1;
+
+          const detail =
+            error instanceof Error
+              ? error.message
+              : "An unexpected upload error occurred.";
+
+          updateImageStatus(id, {
+            stage: "failed",
+            error: `Failed during ${currentStage}: ${detail}`,
+          });
+        }
+      }
+
+      // Keep every successfully verified image, even if another image failed.
+      if (uploadedPaths.length > 0) {
+        setForm((current) => ({
+          ...current,
+          gallery_urls: [...current.gallery_urls, ...uploadedPaths],
+          image_url: current.image_url || uploadedPaths[0] || "",
+        }));
+      }
+
+      if (failedCount > 0) {
+        setImageUploadError(true);
+        setErrorMessage(
+          `${failedCount} image(s) failed. Check the upload tracker for the exact stage and error. Successfully verified images have been kept.`,
+        );
+      } else {
+        setImageUploadError(false);
+        setImageUploadSummary({
+          originalBytes: totalOriginalBytes,
+          compressedBytes: totalCompressedBytes,
+        });
+        setMessage(
+          "All images uploaded and verified. Save the product to keep the changes.",
+        );
+      }
+    } finally {
+      setUploadingImages(false);
+    }
+  }
 
     // Add images to the form only after the entire batch is verified.
     setForm((current) => ({
