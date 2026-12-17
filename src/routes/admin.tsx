@@ -404,6 +404,33 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
     if (isAdmin) void loadModuleData(activeTab);
   }, [isAdmin, activeTab, loadModuleData]);
 
+  useEffect(() => {
+  const allImagesVerified =
+    imageUploadStatuses.length > 0 &&
+    imageUploadStatuses.every((image) => image.stage === "verified");
+
+  if (
+    uploadingImages ||
+    imageUploadError ||
+    !imageUploadSummary ||
+    !allImagesVerified
+  ) {
+    return;
+  }
+
+  const timeout = window.setTimeout(() => {
+    setImageUploadStatuses([]);
+    setImageUploadSummary(null);
+  }, 2500);
+
+  return () => window.clearTimeout(timeout);
+}, [
+  imageUploadStatuses,
+  uploadingImages,
+  imageUploadError,
+  imageUploadSummary,
+]);
+
   function updateForm<K extends keyof ProductForm>(key: K, value: ProductForm[K]) {
     setForm((current) => ({ ...current, [key]: value }));
   }
@@ -610,21 +637,22 @@ if (verifiedPaths.length > 0) {
   }));
 }
 
-      if (failedCount > 0) {
-        setImageUploadError(true);
-        setErrorMessage(
-          `${failedCount} image(s) failed. Check the upload tracker for the exact stage and error. Successfully verified images have been kept.`,
-        );
-      } else {
-        setImageUploadError(false);
-        setImageUploadSummary({
-          originalBytes: totalOriginalBytes,
-          compressedBytes: totalCompressedBytes,
-        });
-        setMessage(
-          "All images uploaded and verified. Save the product to keep the changes.",
-        );
-      }
+      setImageUploadSummary({
+  originalBytes: totalOriginalBytes,
+  compressedBytes: totalCompressedBytes,
+});
+
+if (failedCount > 0) {
+  setImageUploadError(true);
+  setErrorMessage(
+    `${failedCount} image(s) failed. Check the upload tracker for the exact stage and error. Successfully verified images have been kept.`,
+  );
+} else {
+  setImageUploadError(false);
+  setMessage(
+    "All images uploaded and verified. Save the product to keep the changes.",
+  );
+}
     } finally {
       setUploadingImages(false);
     }
@@ -665,6 +693,8 @@ if (imageUploadError) {
       is_active: form.is_active, is_featured: form.is_featured,
       updated_at: new Date().toISOString(),
     };
+    setSaving(true);
+    
     const result = editingId
       ? await supabase.from("products").update(values).eq("id", editingId)
       : await supabase.from("products").insert(values);
@@ -1335,9 +1365,9 @@ if (imageUploadError) {
 
           <div className="flex flex-wrap gap-2">
             <button
-              className="btn btn-primary"
-              disabled={saving || uploadingImages}
-            >
+  className="btn btn-primary"
+  disabled={saving || uploadingImages || imageUploadError}
+>
               {saving
                 ? "Saving…"
                 : editingId
