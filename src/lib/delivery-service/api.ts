@@ -1,5 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type {
+  CourierRegistrationInput,
+CourierRegistrationSnapshot,
   AssignedCourierProfile,
   AssignedDeliveryDetails,
   AvailableOffer,
@@ -168,6 +170,26 @@ export async function saveMyCourierProfile(input: CourierProfileInput) {
     throw new DeliveryApiError("The delivery service did not confirm your profile was saved.");
   return row;
 }
+
+export async function getMyCourierRegistration() {
+  return callDeliveryRpc<CourierRegistrationSnapshot>(
+    "courier_get_my_registration",
+    {},
+  );
+}
+
+export async function submitMyCourierRegistration(
+  input: CourierRegistrationInput,
+) {
+  return callDeliveryRpc<{
+    application_id: string;
+    courier_profile_id: string;
+    delivery_identity_code: string;
+    profile_verification_status: string;
+    application_status: string;
+    saved: boolean;
+  }>("courier_submit_registration", input);
+                                         }
 
 export const DELIVERY_PRIVATE_BUCKET = "delivery-private";
 
