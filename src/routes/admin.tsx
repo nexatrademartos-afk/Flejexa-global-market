@@ -714,7 +714,6 @@ async function closeProductForm() {
 
   setShowProductForm(false);
 }
-      }
 
   function resetCategoryForm() {
     setShowCategoryForm(false);
