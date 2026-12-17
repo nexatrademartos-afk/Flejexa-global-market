@@ -181,6 +181,8 @@ export type AssignedCourierProfile = {
 
 /** Every RPC the Delivery Service frontend is allowed to call, with its arguments. */
 export type DeliveryRpcArgs = {
+  courier_get_my_registration: Record<string, never>;
+courier_submit_registration: CourierRegistrationInput;
   courier_list_available_offers: Record<string, never>;
   courier_accept_available_offer: { p_delivery_id: string };
   courier_get_assigned_delivery_details: { p_delivery_id: string };
