@@ -476,7 +476,7 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
       })),
     );
 
-    const uploadedPaths: string[] = [];
+    const verifiedPaths: string[] = [];
     let totalOriginalBytes = 0;
     let totalCompressedBytes = 0;
     let failedCount = 0;
