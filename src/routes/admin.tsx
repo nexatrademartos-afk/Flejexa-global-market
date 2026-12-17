@@ -537,8 +537,6 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
 
           if (uploadError) throw uploadError;
 
-          uploadedPaths.push(path);
-
           updateImageStatus(id, { stage: "uploaded" });
 
           currentStage = "verification";
@@ -560,6 +558,7 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
           }
 
           updateImageStatus(id, { stage: "verified" });
+          verifiedPaths.push(path);
         } catch (error) {
           failedCount += 1;
 
@@ -575,14 +574,14 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
         }
       }
 
-      // Keep every successfully verified image, even if another image failed.
-      if (uploadedPaths.length > 0) {
-        setForm((current) => ({
-          ...current,
-          gallery_urls: [...current.gallery_urls, ...uploadedPaths],
-          image_url: current.image_url || uploadedPaths[0] || "",
-        }));
-      }
+      // Add only successfully verified images to the form.
+if (verifiedPaths.length > 0) {
+  setForm((current) => ({
+    ...current,
+    gallery_urls: [...current.gallery_urls, ...verifiedPaths],
+    image_url: current.image_url || verifiedPaths[0] || "",
+  }));
+}
 
       if (failedCount > 0) {
         setImageUploadError(true);
