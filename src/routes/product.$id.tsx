@@ -439,10 +439,11 @@ function Product() {
     <span>{isSaved ? "Saved" : "Save"}</span>
   </button>
 
-  <ProductShareMenu productUrl={productUrl} />
+    <ProductShareMenu productUrl={productUrl} />
+</div>
 </div>
 
-        <h1 className="text-3xl font-bold">{cleanProductLine(p.name) || p.name}</h1>
+<h1 className="text-3xl font-bold">{cleanProductLine(p.name) || p.name}</h1>
 
         <div className="flex flex-wrap items-baseline gap-3">
           <p className="text-2xl font-bold text-gold">
