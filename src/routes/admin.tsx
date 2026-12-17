@@ -435,6 +435,12 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
     setForm((current) => ({ ...current, [key]: value }));
   }
 
+  function clearImageUploadTracker() {
+  setImageUploadStatuses([]);
+  setImageUploadSummary(null);
+  setImageUploadError(false);
+  }
+
   function updateCategoryForm<K extends keyof CategoryForm>(key: K, value: CategoryForm[K]) {
     setCategoryForm((current) => ({ ...current, [key]: value }));
   }
@@ -444,12 +450,12 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
   }
 
   function resetProductForm() {
-    setShowProductForm(false);
-    setEditingId(null);
-    setForm(emptyForm);
-    setMessage("");
-    setErrorMessage("");
-    setImageUploadError(false);
+  setShowProductForm(false);
+  setEditingId(null);
+  setForm(emptyForm);
+  setMessage("");
+  setErrorMessage("");
+  clearImageUploadTracker();
   }
 
   function resetCategoryForm() {
@@ -483,7 +489,7 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
       is_featured: product.is_featured,
       merchandising_tags: safeTags((product as Product & { merchandising_tags?: unknown }).merchandising_tags),
     });
-    setImageUploadError(false);
+    clearImageUploadTracker();
     setMessage("");
     setErrorMessage("");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1098,7 +1104,21 @@ if (imageUploadError) {
   }
 
   function renderProducts() {
-    return <div className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Products</h2><p className="mt-1 text-sm text-muted-foreground">Add and manage live product listings, pricing, stock and up to five images.</p></div><button className="btn btn-primary" type="button" onClick={() => { setForm(emptyForm); setEditingId(null); setShowProductForm(true); }}><Plus className="mr-2 h-4 w-4" />Add product</button></div>
+    return <div className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Products</h2><p className="mt-1 text-sm text-muted-foreground">Add and manage live product listings, pricing, stock and up to five images.</p></div><button className="btn btn-primary" type="button" <button
+  className="btn btn-primary"
+  type="button"
+  onClick={() => {
+    clearImageUploadTracker();
+    setMessage("");
+    setErrorMessage("");
+    setForm(emptyForm);
+    setEditingId(null);
+    setShowProductForm(true);
+  }}
+>
+  <Plus className="mr-2 h-4 w-4" />
+  Add product
+</button>><Plus className="mr-2 h-4 w-4" />Add product</button></div>
      
       {showProductForm && (
         <form onSubmit={saveProduct} className={`${panelClass} space-y-4`}>
