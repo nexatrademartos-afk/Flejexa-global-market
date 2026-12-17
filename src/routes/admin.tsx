@@ -604,41 +604,6 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
     }
   }
 
-    // Add images to the form only after the entire batch is verified.
-    setForm((current) => ({
-      ...current,
-      gallery_urls: [...current.gallery_urls, ...uploadedPaths],
-      image_url: current.image_url || uploadedPaths[0] || "",
-    }));
-
-    setImageUploadError(false);
-    setMessage("Images uploaded and verified. Save the product to keep the changes.");
-  } catch (error) {
-    // Avoid leaving partially uploaded images behind if a batch fails.
-    let cleanupMessage = "";
-
-    if (uploadedPaths.length > 0) {
-      const { error: cleanupError } = await supabase.storage
-        .from("store-media")
-        .remove(uploadedPaths);
-
-      if (cleanupError) {
-        cleanupMessage =
-          ` Some temporary files could not be cleaned up: ${cleanupError.message}`;
-      }
-    }
-
-    setImageUploadError(true);
-    setErrorMessage(
-      (error instanceof Error
-        ? error.message
-        : "Could not upload the images.") + cleanupMessage,
-    );
-  } finally {
-    setUploadingImages(false);
-  }
-  }
-
   async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (uploadingImages) {
