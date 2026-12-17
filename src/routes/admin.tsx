@@ -268,12 +268,12 @@ function getImageUploadStageLabel(stage: ImageUploadStage): string {
   const labels: Record<ImageUploadStage, string> = {
     queued: "Waiting",
     compressing: "Compressing image",
-    compressed: "Compression successful",
+    compressed: "Prepared locally — not yet uploaded",
     uploading: "Uploading to Supabase",
     uploaded: "Uploaded to Supabase",
     verifying: "Verifying image",
     verified: "Verified successfully",
-    failed: "Upload failed",
+  failed: "Preparation or upload failed",  
   };
 
   return labels[stage];
@@ -699,18 +699,21 @@ async function discardProductDraft() {
   }
 }
 
-function closeProductForm() {
+async function closeProductForm() {
   if (!editingId && !checkingProductDraft && !showProductDraftPrompt) {
-    void persistNewProductDraft().catch((error) => {
+    try {
+      await persistNewProductDraft();
+    } catch (error) {
       setErrorMessage(
         error instanceof Error
           ? `Could not save the local draft: ${error.message}`
           : "Could not save the local draft.",
       );
-    });
+    }
   }
 
   setShowProductForm(false);
+}
       }
 
   function resetCategoryForm() {
@@ -860,8 +863,12 @@ function removePendingProductImage(id: string) {
   }
 
   const previousFailure = imageUploadStatuses.some(
-    (image) => image.stage === "failed",
-  );
+  (image) =>
+    image.stage === "failed" &&
+    pendingProductImages.some(
+      (pending) => pending.id === image.id,
+    ),
+);
 
   setUploadingImages(true);
   setErrorMessage("");
@@ -874,8 +881,12 @@ function removePendingProductImage(id: string) {
   }));
 
   setImageUploadStatuses((current) => [
-    ...current,
-    ...batch.map(({ id, file }) => ({
+  ...current.filter((status) =>
+    pendingProductImages.some(
+      (image) => image.id === status.id,
+    ),
+  ),
+  ...batch.map(({ id, file }) => ({
       id,
       name: file.name,
       stage: "queued" as ImageUploadStage,
@@ -1023,8 +1034,12 @@ async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
   const wasEditing = Boolean(editingId);
 
   const preparationFailures = imageUploadStatuses.filter(
-    (image) => image.stage === "failed",
-  ).length;
+  (status) =>
+    status.stage === "failed" &&
+    !pendingProductImages.some(
+      (image) => image.id === status.id,
+    ),
+).length;
 
   const uploadedStoragePaths: string[] = [];
   const verifiedStoragePaths: string[] = [];
@@ -1914,8 +1929,9 @@ disabled={checkingProductDraft}
                   accept="image/*"
                   multiple
                   disabled={
-                    uploadingImages ||
-                    form.gallery_urls.length + pendingProductImages.length >= MAX_PRODUCT_IMAGES
+  saving ||
+  uploadingImages ||
+  form.gallery_urls.length + pendingProductImages.length >= MAX_PRODUCT_IMAGES
                   }
                   className="hidden"
                   onChange={(e) => {
@@ -1937,10 +1953,14 @@ disabled={checkingProductDraft}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {uploadingImages
-                      ? "Please wait while your images are processed."
-                      : imageUploadError
-                        ? "Some images could not be completed. See the details below."
-                        : "All selected images have passed verification."}
+  ? "Please wait while your images are processed."
+  : imageUploadError
+    ? "Some images failed, but successfully prepared images have been kept and can still be saved."
+    : imageUploadStatuses.some(
+          (status) => status.stage === "verified",
+        )
+      ? "Image upload and verification completed."
+      : "Images are prepared locally. They have not yet been uploaded to Supabase."}
                   </p>
                 </div>
 
@@ -2015,6 +2035,7 @@ disabled={checkingProductDraft}
                     type="button"
                     aria-label="Remove image"
                     onClick={() => removeProductImage(path)}
+                    disabled={saving || uploadingImages}
                     className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/80 text-white"
                   >
                     <X className="h-4 w-4" />
@@ -2075,7 +2096,14 @@ disabled={checkingProductDraft}
           <div className="flex flex-wrap gap-2">
             <button
   className="btn btn-primary"
-  disabled={saving || uploadingImages || imageUploadError}
+  disabled={
+  saving ||
+  uploadingImages ||
+  (
+    form.gallery_urls.length === 0 &&
+    pendingProductImages.length === 0
+  )
+  }
 >
               {saving
                 ? "Saving…"
