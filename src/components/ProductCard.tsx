@@ -1,4 +1,5 @@
-
+import { ProductShareMenu } from "@/components/ProductShareMenu";
+import { absoluteUrl } from "@/lib/site";
 import { cleanProductLine } from "@/lib/product-text";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { OfflineImage } from "@/components/OfflineImage";
@@ -74,6 +75,9 @@ export function ProductCard({
 
   const saved = wish.has(p.id);
   const liveProduct = isStoreProduct(p);
+  const productUrl = liveProduct
+  ? absoluteUrl(`/product/${encodeURIComponent(p.id)}`)
+  : null;
   const quantity = cart.quantities[p.id] ?? 0;
   const stock = liveProduct ? Math.max(0, p.stock ?? 0) : 0;
   const canAdd = liveProduct && stock > 0 && quantity < stock;
@@ -113,7 +117,7 @@ export function ProductCard({
   }
 
   return (
-    <article className="group relative flex min-w-0 flex-col overflow-hidden">
+    <article className="group relative flex min-w-0 flex-col overflow-visible">
       <Link
         to="/product/$id"
         params={{ id: p.id }}
@@ -153,21 +157,27 @@ export function ProductCard({
         </div>
       </Link>
 
-      <button
-        type="button"
-        onClick={() => wish.toggle(p.id)}
-        aria-label={
-          saved ? "Remove from wishlist" : "Save to wishlist"
-        }
-        aria-pressed={saved}
-        className="absolute right-2 top-2 grid h-10 w-10 place-items-center rounded-full border border-border bg-background/90 transition-colors hover:bg-background"
-      >
-        <Heart
-          className={`h-5 w-5 ${
-            saved ? "fill-gold text-gold" : "text-foreground"
-          }`}
-        />
-      </button>
+      <div className="absolute right-2 top-2 z-30 flex items-center gap-1">
+  <button
+    type="button"
+    onClick={() => wish.toggle(p.id)}
+    aria-label={
+      saved ? "Remove from wishlist" : "Save to wishlist"
+    }
+    aria-pressed={saved}
+    className="grid h-10 w-10 place-items-center rounded-full border border-border bg-background/90 transition-colors hover:bg-background"
+  >
+    <Heart
+      className={`h-5 w-5 ${
+        saved ? "fill-gold text-gold" : "text-foreground"
+      }`}
+    />
+  </button>
+
+  {productUrl && (
+    <ProductShareMenu productUrl={productUrl} />
+  )}
+</div>
 
       {liveProduct ? (
         <div className="mt-auto grid grid-cols-3 gap-1 px-1.5 pb-1.5 pt-1">
