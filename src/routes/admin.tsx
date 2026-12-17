@@ -213,6 +213,25 @@ function safeTags(value: unknown): MerchandisingTag[] {
   );
 }
 
+type ImageUploadStage =
+  | "queued"
+  | "compressing"
+  | "compressed"
+  | "uploading"
+  | "uploaded"
+  | "verifying"
+  | "verified"
+  | "failed";
+
+type ProductImageUploadStatus = {
+  id: string;
+  name: string;
+  stage: ImageUploadStage;
+  originalBytes: number;
+  compressedBytes?: number;
+  error?: string;
+};
+
 const MAX_PRODUCT_IMAGES = 5;
 
 function getProductImageUrl(path: string): string {
@@ -268,6 +287,14 @@ const [searchText, setSearchText] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(false);
   const [imageUploadError, setImageUploadError] = useState(false);
+  const [imageUploadStatuses, setImageUploadStatuses] = useState<
+  ProductImageUploadStatus[]
+>([]);
+
+const [imageUploadSummary, setImageUploadSummary] = useState<{
+  originalBytes: number;
+  compressedBytes: number;
+} | null>(null);
   const [previewProduct, setPreviewProduct] = useState<Product | null>(null);
   const [previewImageIndex, setPreviewImageIndex] = useState(0);
   const [orderDetail, setOrderDetail] = useState<Order | null>(null);
