@@ -28,12 +28,22 @@ import { FinanceCommandCentre } from "@/components/finance/FinanceCommandCentre"
 import { FINANCE_ACCESS_ROLES } from "@/lib/finance-command";
 import { AdminPage, type AdminTab } from "@/routes/admin";
 import { DeliveryServiceWorkspace } from "@/components/delivery/service/DeliveryServiceWorkspace";
+import { getMyCourierRegistration } from "@/lib/delivery-service/api";
+import type { CourierRegistrationSnapshot } from "@/lib/delivery-service/types";
 
 type AccessState =
   | { status: "checking" }
   | { status: "signed-out" }
   | { status: "error" }
   | { status: "denied"; roles: WorkspaceKey[] }
+  | {
+      status: "courier-registration";
+      roles: WorkspaceKey[];
+      name: string;
+      accountCode: string | null;
+      userId: string;
+      registration: CourierRegistrationSnapshot;
+    }
   | {
       status: "allowed";
       roles: WorkspaceKey[];
@@ -285,11 +295,46 @@ function WorkspacePage() {
         workspace.key === "finance" ? [...FINANCE_ACCESS_ROLES] : [workspace.key];
 
       if (!assignedRoles.some((role) => permittedRoles.includes(role))) {
-        setAccess({
-          status: "denied",
-          roles: assignedRoles,
-        });
-        return;
+  if (workspace.key === "delivery") {
+    try {
+      const registration = await getMyCourierRegistration();
+
+      if (!active) return;
+
+      const profile = profileResult.data;
+
+      setAccess({
+        status: "courier-registration",
+        roles: assignedRoles,
+        name:
+          profile?.full_name?.trim() ||
+          registration.identity.full_name ||
+          user.user_metadata?.full_name ||
+          user.email?.split("@")[0] ||
+          "FleJexa member",
+        accountCode: profile?.customer_code ?? null,
+        userId: user.id,
+        registration,
+      });
+    } catch (error) {
+      console.error(
+        "Delivery registration lookup failed:",
+        error,
+      );
+
+      if (!active) return;
+
+      setAccess({ status: "error" });
+    }
+
+    return;
+  }
+
+  setAccess({
+    status: "denied",
+    roles: assignedRoles,
+  });
+  return;
       }
 
       if (profileResult.error) {
@@ -337,6 +382,80 @@ function WorkspacePage() {
           Verifying your account and approved workspace…
         </section>
       )}
+
+      {access.status === "courier-registration" && (
+  <section className="surface rounded-2xl border border-gold/30 p-6 md:p-8">
+    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+      FleJexa · Delivery Registration
+    </p>
+
+    <h1 className="mt-2 text-2xl font-bold">
+      Delivery application status
+    </h1>
+
+    <p className="mt-3 text-sm text-muted-foreground">
+      Hello, {access.name}. Your existing FleJexa account remains
+      unchanged. Delivery dashboard access is only granted after
+      approval and authorisation.
+    </p>
+
+    {!access.registration.application ? (
+      <div className="mt-5 rounded-xl border border-gold/30 p-4">
+        <h2 className="font-semibold">Registration required</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          We could not find an existing Delivery application for
+          this account. The registration form will be connected
+          here in the next implementation step.
+        </p>
+      </div>
+    ) : (
+      <div className="mt-5 rounded-xl border border-border p-4">
+        <h2 className="font-semibold">
+          {access.registration.application.status.toLowerCase().includes("rejected")
+            ? "Application rejected"
+            : access.registration.application.status.toLowerCase().includes("approved")
+              ? "Application approved"
+              : "Application under review"}
+        </h2>
+
+        <p className="mt-2 text-sm text-muted-foreground">
+          Application reference:{" "}
+          <span className="break-all font-medium text-foreground">
+            {access.registration.application.id}
+          </span>
+        </p>
+
+        <p className="mt-2 text-sm text-muted-foreground">
+          Status:{" "}
+          <strong className="text-foreground">
+            {access.registration.application.status}
+          </strong>
+        </p>
+
+        {access.registration.application.review_notes && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Review information:{" "}
+            {access.registration.application.review_notes}
+          </p>
+        )}
+
+        {access.registration.application.status.toLowerCase().includes("approved") && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Your application is approved. Your Delivery permissions
+            must still be assigned before the operational dashboard
+            becomes available.
+          </p>
+        )}
+      </div>
+    )}
+
+    <div className="mt-5">
+      <Link to="/account" className="btn btn-outline">
+        Return to Customer Dashboard
+      </Link>
+    </div>
+  </section>
+)}
 
       {access.status === "signed-out" && (
         <section className="surface rounded-2xl border border-gold/30 p-6">
