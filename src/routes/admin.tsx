@@ -1104,21 +1104,32 @@ if (imageUploadError) {
   }
 
   function renderProducts() {
-    return <div className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Products</h2><p className="mt-1 text-sm text-muted-foreground">Add and manage live product listings, pricing, stock and up to five images.</p></div><button className="btn btn-primary" type="button" <button
-  className="btn btn-primary"
-  type="button"
-  onClick={() => {
-    clearImageUploadTracker();
-    setMessage("");
-    setErrorMessage("");
-    setForm(emptyForm);
-    setEditingId(null);
-    setShowProductForm(true);
-  }}
->
-  <Plus className="mr-2 h-4 w-4" />
-  Add product
-</button>><Plus className="mr-2 h-4 w-4" />Add product</button></div>
+    return (
+  <div className="space-y-5">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="text-xl font-bold">Products</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Add and manage live product listings, pricing, stock and up to five images.
+        </p>
+      </div>
+
+      <button
+        className="btn btn-primary"
+        type="button"
+        onClick={() => {
+          clearImageUploadTracker();
+          setMessage("");
+          setErrorMessage("");
+          setForm(emptyForm);
+          setEditingId(null);
+          setShowProductForm(true);
+        }}
+      >
+        <Plus className="mr-2 h-4 w-4" />
+        Add product
+      </button>
+    </div>  
      
       {showProductForm && (
         <form onSubmit={saveProduct} className={`${panelClass} space-y-4`}>
