@@ -1,3 +1,4 @@
+import { ProductShareMenu } from "@/components/ProductShareMenu";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { OfflineImage } from "@/components/OfflineImage";
 import { BRAND, brandPageTitle } from "@/lib/brand";
@@ -383,6 +384,9 @@ function ProductGallery({
 
 function Product() {
   const { product: p, categoryName } = Route.useLoaderData();
+  const productUrl = absoluteUrl(
+  `/product/${encodeURIComponent(p.id)}`,
+);
   const navigate = useNavigate();
   const cart = useLocalList("nexa-cart");
   const wish = useLocalList("nexa-wishlist");
@@ -419,21 +423,24 @@ function Product() {
             {categoryName}
           </p>
 
-          <button
-            type="button"
-            onClick={() => wish.toggle(p.id)}
-            aria-label={isSaved ? "Remove from wishlist" : "Save to wishlist"}
-            aria-pressed={isSaved}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/40 px-3 py-1 text-xs font-semibold hover:bg-secondary transition-colors"
-          >
-            <Heart
-              className={`h-4 w-4 ${
-                isSaved ? "fill-gold text-gold" : "text-muted-foreground"
-              }`}
-            />
-            <span>{isSaved ? "Saved" : "Save"}</span>
-          </button>
-        </div>
+          <div className="flex items-center gap-2">
+  <button
+    type="button"
+    onClick={() => wish.toggle(p.id)}
+    aria-label={isSaved ? "Remove from wishlist" : "Save to wishlist"}
+    aria-pressed={isSaved}
+    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/40 px-3 py-1 text-xs font-semibold hover:bg-secondary transition-colors"
+  >
+    <Heart
+      className={`h-4 w-4 ${
+        isSaved ? "fill-gold text-gold" : "text-muted-foreground"
+      }`}
+    />
+    <span>{isSaved ? "Saved" : "Save"}</span>
+  </button>
+
+  <ProductShareMenu productUrl={productUrl} />
+</div>
 
         <h1 className="text-3xl font-bold">{cleanProductLine(p.name) || p.name}</h1>
 
