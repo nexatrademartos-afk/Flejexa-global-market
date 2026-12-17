@@ -98,6 +98,60 @@ export type CourierProfileResult = {
   verification_status: string | null;
 };
 
+export type CourierRegistrationSnapshot = {
+  identity: {
+    person_code: string | null;
+    delivery_identity_code: string | null;
+    full_name: string | null;
+    email: string | null;
+    email_verified: boolean;
+    phone: string | null;
+  };
+  profile: {
+    id: string;
+    legal_first_name: string | null;
+    legal_last_name: string | null;
+    profile_photo_path: string | null;
+    vehicle_type: string | null;
+    vehicle_make_model: string | null;
+    vehicle_registration: string | null;
+    licence_required: boolean;
+    licence_expiry_date: string | null;
+    verification_status: string | null;
+    delivery_identity_code: string | null;
+  } | null;
+  documents: Array<{
+    id: string;
+    document_type: string;
+    storage_path: string;
+    verification_status: string;
+    issued_at: string | null;
+    expires_at: string | null;
+    review_note: string | null;
+    created_at: string;
+  }>;
+  application: {
+    id: string;
+    status: string;
+    application_message: string | null;
+    created_at: string;
+    updated_at: string | null;
+    reviewed_at: string | null;
+    review_notes: string | null;
+  } | null;
+};
+
+export type CourierRegistrationDocumentInput = {
+  document_type: string;
+  storage_path: string;
+  issued_at?: string | null;
+  expires_at?: string | null;
+};
+
+export type CourierRegistrationInput = CourierProfileInput & {
+  p_documents: CourierRegistrationDocumentInput[];
+};
+
 export type CollectionQr = {
   collection_id: string;
   qr_token: string;
