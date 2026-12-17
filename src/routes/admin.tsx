@@ -41,6 +41,15 @@ import type { Tables } from "@/integrations/supabase/types";
 import { BRAND } from "@/lib/brand";
 import { AdminAiCopilot } from "@/components/admin/AdminAiCopilot";
 import { compressProductImage } from "@/lib/product-image";
+import {
+  deleteProductDraft,
+  getProductDraft,
+  saveProductDraft,
+} from "@/lib/product-draft-storage";
+import type {
+  ProductDraftRecord,
+  StoredProductDraftImage,
+} from "@/lib/product-draft-storage";
 
 type Product = Tables<"products">;
 type Category = Tables<"categories">;
@@ -334,6 +343,16 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
   originalBytes: number;
   compressedBytes: number;
 } | null>(null);
+  const [removedProductImagePaths, setRemovedProductImagePaths] =
+  useState<string[]>([]);
+
+const [checkingProductDraft, setCheckingProductDraft] = useState(false);
+
+const [showProductDraftPrompt, setShowProductDraftPrompt] =
+  useState(false);
+
+const [availableProductDraft, setAvailableProductDraft] =
+  useState<ProductDraftRecord<ProductForm> | null>(null);
   const [previewProduct, setPreviewProduct] = useState<Product | null>(null);
   const [previewImageIndex, setPreviewImageIndex] = useState(0);
   const [orderDetail, setOrderDetail] = useState<Order | null>(null);
@@ -391,6 +410,53 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
       setLoadingModule(false);
     }
   }, [loadProducts]);
+  
+  const persistNewProductDraft = useCallback(async () => {
+  if (
+    !user?.id ||
+    !isAdmin ||
+    editingId ||
+    checkingProductDraft ||
+    showProductDraftPrompt
+  ) {
+    return;
+  }
+
+  const key = `${user.id}:new-product`;
+  const hasDraftContent =
+    JSON.stringify(form) !== JSON.stringify(emptyForm) ||
+    pendingProductImages.length > 0;
+
+  if (!hasDraftContent) {
+    await deleteProductDraft(key);
+    return;
+  }
+
+  const pendingImages: StoredProductDraftImage[] =
+    pendingProductImages.map((image) => ({
+      id: image.id,
+      name: image.name,
+      blob: image.blob,
+      originalBytes: image.originalBytes,
+      compressedBytes: image.compressedBytes,
+    }));
+
+  await saveProductDraft<ProductForm>({
+    key,
+    adminUserId: user.id,
+    savedAt: new Date().toISOString(),
+    form,
+    pendingImages,
+  });
+}, [
+  user?.id,
+  isAdmin,
+  editingId,
+  checkingProductDraft,
+  showProductDraftPrompt,
+  form,
+  pendingProductImages,
+]);
 
   useEffect(() => {
     let active = true;
@@ -443,6 +509,35 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
   imageUploadSummary,
 ]);
 
+    useEffect(() => {
+  if (
+    !showProductForm ||
+    editingId ||
+    checkingProductDraft ||
+    showProductDraftPrompt
+  ) {
+    return;
+  }
+
+  const timeout = window.setTimeout(() => {
+    void persistNewProductDraft().catch((error) => {
+      setErrorMessage(
+        error instanceof Error
+          ? `Could not save the local product draft: ${error.message}`
+          : "Could not save the local product draft.",
+      );
+    });
+  }, 700);
+
+  return () => window.clearTimeout(timeout);
+}, [
+  showProductForm,
+  editingId,
+  checkingProductDraft,
+  showProductDraftPrompt,
+  persistNewProductDraft,
+]);
+
   function updateForm<K extends keyof ProductForm>(key: K, value: ProductForm[K]) {
     setForm((current) => ({ ...current, [key]: value }));
   }
@@ -462,13 +557,161 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
   }
 
   function resetProductForm() {
+  pendingProductImages.forEach((image) => {
+    URL.revokeObjectURL(image.previewUrl);
+  });
+
+  setPendingProductImages([]);
   setShowProductForm(false);
   setEditingId(null);
   setForm(emptyForm);
+  setRemovedProductImagePaths([]);
+  setAvailableProductDraft(null);
+  setShowProductDraftPrompt(false);
+  setCheckingProductDraft(false);
   setMessage("");
   setErrorMessage("");
   clearImageUploadTracker();
   }
+
+  async function openNewProductForm() {
+  if (!editingId && availableProductDraft) {
+    setShowProductForm(true);
+    setShowProductDraftPrompt(true);
+    return;
+  }
+
+  if (
+  !editingId &&
+  showProductForm &&
+  !showProductDraftPrompt
+) {
+    try {
+      await persistNewProductDraft();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? `Could not preserve the previous draft: ${error.message}`
+          : "Could not preserve the previous draft.",
+      );
+    }
+  }
+
+  pendingProductImages.forEach((image) => {
+    URL.revokeObjectURL(image.previewUrl);
+  });
+
+  setPendingProductImages([]);
+  setForm(emptyForm);
+  setEditingId(null);
+  setRemovedProductImagePaths([]);
+  setAvailableProductDraft(null);
+  setShowProductDraftPrompt(false);
+  clearImageUploadTracker();
+  setMessage("");
+  setErrorMessage("");
+  setShowProductForm(true);
+  setCheckingProductDraft(true);
+
+  try {
+    if (!user?.id) return;
+
+    const draft = await getProductDraft<ProductForm>(
+      `${user.id}:new-product`,
+    );
+
+    if (draft && draft.adminUserId === user.id) {
+      setAvailableProductDraft(draft);
+      setShowProductDraftPrompt(true);
+    }
+  } catch (error) {
+    setErrorMessage(
+      error instanceof Error
+        ? `Could not check for an unfinished product: ${error.message}`
+        : "Could not check for an unfinished product.",
+    );
+  } finally {
+    setCheckingProductDraft(false);
+  }
+}
+
+function resumeProductDraft() {
+  if (!availableProductDraft) return;
+
+  const restoredImages: PendingProductImage[] =
+    availableProductDraft.pendingImages.map((image) => ({
+      ...image,
+      previewUrl: URL.createObjectURL(image.blob),
+    }));
+
+  setForm(availableProductDraft.form);
+  setPendingProductImages(restoredImages);
+
+  setImageUploadStatuses(
+    restoredImages.map((image) => ({
+      id: image.id,
+      name: image.name,
+      stage: "compressed",
+      originalBytes: image.originalBytes,
+      compressedBytes: image.compressedBytes,
+    })),
+  );
+
+  setImageUploadSummary({
+    originalBytes: restoredImages.reduce(
+      (total, image) => total + image.originalBytes,
+      0,
+    ),
+    compressedBytes: restoredImages.reduce(
+      (total, image) => total + image.compressedBytes,
+      0,
+    ),
+  });
+
+  setImageUploadError(false);
+  setAvailableProductDraft(null);
+  setShowProductDraftPrompt(false);
+}
+
+async function discardProductDraft() {
+  if (!user?.id) return;
+
+  try {
+    await deleteProductDraft(`${user.id}:new-product`);
+
+    pendingProductImages.forEach((image) => {
+      URL.revokeObjectURL(image.previewUrl);
+    });
+
+    setPendingProductImages([]);
+    setForm(emptyForm);
+    setAvailableProductDraft(null);
+    setShowProductDraftPrompt(false);
+    clearImageUploadTracker();
+    setMessage("The unfinished product draft was discarded.");
+    setErrorMessage("");
+  } catch (error) {
+    setErrorMessage(
+      error instanceof Error
+        ? `Could not discard the local draft: ${error.message}`
+        : "Could not discard the local draft.",
+    );
+  }
+}
+
+function closeProductForm() {
+  if (!editingId && !checkingProductDraft && !showProductDraftPrompt) {
+    void persistNewProductDraft().catch((error) => {
+      setErrorMessage(
+        error instanceof Error
+          ? `Could not save the local draft: ${error.message}`
+          : "Could not save the local draft.",
+      );
+    });
+  }
+
+  setShowProductForm(false);
+      }
 
   function resetCategoryForm() {
     setShowCategoryForm(false);
@@ -483,28 +726,62 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
   }
 
   function startEditing(product: Product) {
-    setShowProductForm(true);
-    setEditingId(product.id);
-    const gallery = Array.isArray(product.gallery) ? product.gallery.filter((item): item is string => typeof item === "string") : product.image_url ? [product.image_url] : [];
-    setForm({
-      name: product.name,
-      slug: product.slug,
-      description: product.description ?? "",
-      price: String(product.price),
-      compare_at_price: product.compare_at_price == null ? "" : String(product.compare_at_price),
-      stock: String(product.stock),
-      sku: product.sku ?? "",
-      gallery_urls: gallery,
-      image_url: product.image_url ?? "",
-      category_id: product.category_id ?? "",
-      is_active: product.is_active,
-      is_featured: product.is_featured,
-      merchandising_tags: safeTags((product as Product & { merchandising_tags?: unknown }).merchandising_tags),
+  if (!editingId && showProductForm && !showProductDraftPrompt) {
+    void persistNewProductDraft().catch((error) => {
+      setErrorMessage(
+        error instanceof Error
+          ? `Could not preserve the unfinished product: ${error.message}`
+          : "Could not preserve the unfinished product.",
+      );
     });
-    clearImageUploadTracker();
-    setMessage("");
-    setErrorMessage("");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  pendingProductImages.forEach((image) => {
+    URL.revokeObjectURL(image.previewUrl);
+  });
+
+  setPendingProductImages([]);
+  setShowProductForm(true);
+  setEditingId(product.id);
+  setRemovedProductImagePaths([]);
+  setAvailableProductDraft(null);
+  setShowProductDraftPrompt(false);
+  setCheckingProductDraft(false);
+
+  const gallery = Array.isArray(product.gallery)
+    ? product.gallery.filter(
+        (item): item is string => typeof item === "string",
+      )
+    : product.image_url
+      ? [product.image_url]
+      : [];
+
+  setForm({
+    name: product.name,
+    slug: product.slug,
+    description: product.description ?? "",
+    price: String(product.price),
+    compare_at_price:
+      product.compare_at_price == null
+        ? ""
+        : String(product.compare_at_price),
+    stock: String(product.stock),
+    sku: product.sku ?? "",
+    gallery_urls: gallery,
+    image_url: product.image_url ?? "",
+    category_id: product.category_id ?? "",
+    is_active: product.is_active,
+    is_featured: product.is_featured,
+    merchandising_tags: safeTags(
+      (product as Product & { merchandising_tags?: unknown })
+        .merchandising_tags,
+    ),
+  });
+
+  clearImageUploadTracker();
+  setMessage("");
+  setErrorMessage("");
+  window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function toggleTag(tag: MerchandisingTag, checked: boolean) {
@@ -514,10 +791,62 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
     }));
   }
 
+  function removeProductImage(path: string) {
+  if (
+    !window.confirm(
+      "Remove this image from the product? The stored file will only be deleted after you successfully save the product.",
+    )
+  ) {
+    return;
+  }
+
+  setForm((current) => {
+    const nextGallery = current.gallery_urls.filter(
+      (imagePath) => imagePath !== path,
+    );
+
+    return {
+      ...current,
+      gallery_urls: nextGallery,
+      image_url:
+        current.image_url === path
+          ? nextGallery[0] ?? ""
+          : current.image_url,
+    };
+  });
+
+  if (editingId) {
+    setRemovedProductImagePaths((current) =>
+      current.includes(path) ? current : [...current, path],
+    );
+  }
+}
+
+function removePendingProductImage(id: string) {
+  const image = pendingProductImages.find((item) => item.id === id);
+
+  if (!image) return;
+
+  if (!window.confirm(`Remove "${image.name}" from the pending images?`)) {
+    return;
+  }
+
+  URL.revokeObjectURL(image.previewUrl);
+
+  setPendingProductImages((current) =>
+    current.filter((item) => item.id !== id),
+  );
+
+  setImageUploadStatuses((current) =>
+    current.filter((item) => item.id !== id),
+  );
+}
+
   async function uploadProductImages(files: FileList | null) {
   if (!files?.length) return;
 
   const selected = Array.from(files);
+
   const remaining =
     MAX_PRODUCT_IMAGES -
     form.gallery_urls.length -
@@ -530,25 +859,29 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
     return;
   }
 
+  const previousFailure = imageUploadStatuses.some(
+    (image) => image.stage === "failed",
+  );
+
   setUploadingImages(true);
   setErrorMessage("");
   setMessage("");
-  setImageUploadError(false);
-  setImageUploadSummary(null);
+  setImageUploadError(previousFailure);
 
   const batch = selected.map((file) => ({
     id: crypto.randomUUID(),
     file,
   }));
 
-  setImageUploadStatuses(
-    batch.map(({ id, file }) => ({
+  setImageUploadStatuses((current) => [
+    ...current,
+    ...batch.map(({ id, file }) => ({
       id,
       name: file.name,
       stage: "queued" as ImageUploadStage,
       originalBytes: file.size,
     })),
-  );
+  ]);
 
   let totalOriginalBytes = 0;
   let totalCompressedBytes = 0;
@@ -622,13 +955,13 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
       compressedBytes: totalCompressedBytes,
     });
 
+    setImageUploadError(previousFailure || failedCount > 0);
+
     if (failedCount > 0) {
-      setImageUploadError(true);
       setErrorMessage(
-        `${failedCount} image(s) could not be prepared. Successfully prepared images have been kept.`,
+        `${failedCount} image(s) could not be prepared. Successfully prepared images have been kept and can still be saved.`,
       );
     } else {
-      setImageUploadError(false);
       setMessage(
         "Images prepared successfully in this browser. They have not yet been uploaded to Supabase.",
       );
@@ -636,55 +969,362 @@ const [imageUploadSummary, setImageUploadSummary] = useState<{
   } finally {
     setUploadingImages(false);
   }
-      }
-
-  async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (uploadingImages) {
-  setErrorMessage("Please wait for the image upload to finish.");
-  return;
 }
 
-if (imageUploadError) {
-  setErrorMessage(
-    "An image upload failed. Please upload the image successfully before saving this product.",
+async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
+  event.preventDefault();
+
+  if (saving || uploadingImages) return;
+
+  const retainedGallery = form.gallery_urls.filter(
+    (path) => typeof path === "string" && path.trim().length > 0,
   );
-  return;
-}
-    setMessage("");
-    setErrorMessage("");
-    const name = form.name.trim();
-    const slug = makeSlug(form.slug || name);
-    const price = Number(form.price);
-    const stock = Number(form.stock);
-    const compareAtPrice = form.compare_at_price.trim() ? Number(form.compare_at_price) : null;
-    if (!name || !slug) { setErrorMessage("Enter a product name and valid URL slug."); setSaving(false); return; }
-    if (!Number.isFinite(price) || price <= 0) { setErrorMessage("Price must be greater than zero."); setSaving(false); return; }
-    if (!Number.isInteger(stock) || stock < 0) { setErrorMessage("Stock must be a whole number of zero or more."); setSaving(false); return; }
-    if (compareAtPrice != null && (!Number.isFinite(compareAtPrice) || compareAtPrice <= price)) { setErrorMessage("The comparison price must be greater than the selling price."); setSaving(false); return; }
-    const values = {
-      name, slug, description: form.description.trim() || null, price,
-      compare_at_price: compareAtPrice,
-      discount_pct: compareAtPrice != null ? Math.round(((compareAtPrice - price) / compareAtPrice) * 100) : null,
-      stock, sku: form.sku.trim() || null,
-      image_url: form.image_url.trim() || form.gallery_urls[0] || null,
-      gallery: form.gallery_urls.length ? form.gallery_urls : null,
-      category_id: form.category_id || null,
-      is_active: form.is_active, is_featured: form.is_featured,
-      updated_at: new Date().toISOString(),
-    };
-    setSaving(true);
-    
-    const result = editingId
-      ? await supabase.from("products").update(values).eq("id", editingId)
-      : await supabase.from("products").insert(values);
-    if (result.error) { setErrorMessage(`Could not save the product: ${result.error.message}`); setSaving(false); return; }
-    setMessage(editingId ? "Product updated successfully." : "Product added successfully.");
-    resetProductForm();
-    await loadProducts();
-    setSaving(false);
+
+  if (retainedGallery.length === 0 && pendingProductImages.length === 0) {
+    setErrorMessage(
+      "At least one successfully prepared product image is required before this product can be saved.",
+    );
+    return;
   }
 
+  const name = form.name.trim();
+  const slug = makeSlug(form.slug || name);
+  const price = Number(form.price);
+  const stock = Number(form.stock);
+  const compareAtPrice = form.compare_at_price.trim()
+    ? Number(form.compare_at_price)
+    : null;
+
+  if (!name || !slug) {
+    setErrorMessage("Enter a product name and valid URL slug.");
+    return;
+  }
+
+  if (!Number.isFinite(price) || price <= 0) {
+    setErrorMessage("Price must be greater than zero.");
+    return;
+  }
+
+  if (!Number.isInteger(stock) || stock < 0) {
+    setErrorMessage("Stock must be a whole number of zero or more.");
+    return;
+  }
+
+  if (
+    compareAtPrice != null &&
+    (!Number.isFinite(compareAtPrice) || compareAtPrice <= price)
+  ) {
+    setErrorMessage(
+      "The comparison price must be greater than the selling price.",
+    );
+    return;
+  }
+
+  const wasEditing = Boolean(editingId);
+
+  const preparationFailures = imageUploadStatuses.filter(
+    (image) => image.stage === "failed",
+  ).length;
+
+  const uploadedStoragePaths: string[] = [];
+  const verifiedStoragePaths: string[] = [];
+
+  let failedUploadCount = 0;
+
+  setSaving(true);
+  setMessage("");
+  setErrorMessage("");
+
+  try {
+    if (pendingProductImages.length > 0) {
+      if (!user?.id) {
+        throw new Error(
+          "Your Admin session could not be confirmed. Please sign in again.",
+        );
+      }
+
+      setUploadingImages(true);
+
+      for (const image of pendingProductImages) {
+        const storagePath =
+          `products/${user.id}/${crypto.randomUUID()}.webp`;
+
+        try {
+          setImageUploadStatuses((current) =>
+            current.map((item) =>
+              item.id === image.id
+                ? { ...item, stage: "uploading", error: undefined }
+                : item,
+            ),
+          );
+
+          const { error: uploadError } = await supabase.storage
+            .from("store-media")
+            .upload(storagePath, image.blob, {
+              contentType: "image/webp",
+              upsert: false,
+            });
+
+          if (uploadError) {
+            throw new Error(uploadError.message);
+          }
+
+          uploadedStoragePaths.push(storagePath);
+
+          setImageUploadStatuses((current) =>
+            current.map((item) =>
+              item.id === image.id
+                ? { ...item, stage: "uploaded" }
+                : item,
+            ),
+          );
+
+          setImageUploadStatuses((current) =>
+            current.map((item) =>
+              item.id === image.id
+                ? { ...item, stage: "verifying" }
+                : item,
+            ),
+          );
+
+          const {
+            data: downloadedImage,
+            error: verificationError,
+          } = await supabase.storage
+            .from("store-media")
+            .download(storagePath);
+
+          if (verificationError) {
+            throw new Error(verificationError.message);
+          }
+
+          if (
+            !downloadedImage ||
+            downloadedImage.size !== image.blob.size ||
+            (downloadedImage.type &&
+              downloadedImage.type !== "image/webp")
+          ) {
+            throw new Error(
+              "The stored image did not pass verification.",
+            );
+          }
+
+          verifiedStoragePaths.push(storagePath);
+
+          setImageUploadStatuses((current) =>
+            current.map((item) =>
+              item.id === image.id
+                ? { ...item, stage: "verified", error: undefined }
+                : item,
+            ),
+          );
+        } catch (error) {
+          failedUploadCount += 1;
+
+          setImageUploadStatuses((current) =>
+            current.map((item) =>
+              item.id === image.id
+                ? {
+                    ...item,
+                    stage: "failed",
+                    error:
+                      error instanceof Error
+                        ? error.message
+                        : "Image upload or verification failed.",
+                  }
+                : item,
+            ),
+          );
+        }
+      }
+
+      setUploadingImages(false);
+    }
+
+    if (failedUploadCount > 0) {
+      setImageUploadError(true);
+    }
+
+    const finalGallery = [
+      ...retainedGallery,
+      ...verifiedStoragePaths,
+    ];
+
+    if (finalGallery.length === 0) {
+      let cleanupWarning = "";
+
+      if (uploadedStoragePaths.length > 0) {
+        try {
+          const { error: cleanupError } = await supabase.storage
+            .from("store-media")
+            .remove(uploadedStoragePaths);
+
+          if (cleanupError) {
+            cleanupWarning =
+              " Some temporary uploaded files could not be cleaned up.";
+          }
+        } catch {
+          cleanupWarning =
+            " Some temporary uploaded files could not be cleaned up.";
+        }
+      }
+
+      throw new Error(
+        "No image passed the final upload verification. The product was not saved. Your pending images have been kept so you can try again." +
+          cleanupWarning,
+      );
+    }
+
+    const preferredPrimary = retainedGallery.includes(form.image_url)
+      ? form.image_url
+      : retainedGallery[0];
+
+    const values = {
+      name,
+      slug,
+      description: form.description.trim() || null,
+      price,
+      compare_at_price: compareAtPrice,
+      discount_pct:
+        compareAtPrice != null
+          ? Math.round(
+              ((compareAtPrice - price) / compareAtPrice) * 100,
+            )
+          : null,
+      stock,
+      sku: form.sku.trim() || null,
+      image_url:
+        preferredPrimary || verifiedStoragePaths[0] || finalGallery[0] || null,
+      gallery: finalGallery,
+      category_id: form.category_id || null,
+      is_active: form.is_active,
+      is_featured: form.is_featured,
+      updated_at: new Date().toISOString(),
+    };
+
+    const result = editingId
+      ? await supabase
+          .from("products")
+          .update(values)
+          .eq("id", editingId)
+      : await supabase.from("products").insert(values);
+
+    if (result.error) {
+      let rollbackWarning = "";
+
+      if (uploadedStoragePaths.length > 0) {
+        try {
+          const { error: rollbackError } = await supabase.storage
+            .from("store-media")
+            .remove(uploadedStoragePaths);
+
+          if (rollbackError) {
+            rollbackWarning =
+              " Some newly uploaded files could not be cleaned up.";
+          }
+        } catch {
+          rollbackWarning =
+            " Some newly uploaded files could not be cleaned up.";
+        }
+      }
+
+      setImageUploadStatuses((current) =>
+        current.map((item) =>
+          item.stage === "verified"
+            ? {
+                ...item,
+                stage: "compressed",
+                error: undefined,
+              }
+            : item,
+        ),
+      );
+
+      throw new Error(
+        `Could not save the product: ${result.error.message}${rollbackWarning}`,
+      );
+    }
+
+    const unverifiedPaths = uploadedStoragePaths.filter(
+      (path) => !verifiedStoragePaths.includes(path),
+    );
+
+    const removedStoredPaths = removedProductImagePaths
+      .filter(
+        (path) =>
+          !finalGallery.includes(path) &&
+          !/^https?:\/\//i.test(path),
+      )
+      .map((path) =>
+        path
+          .replace(/^\/+/, "")
+          .replace(/^store-media\//, ""),
+      );
+
+    const cleanupPaths = Array.from(
+      new Set([...unverifiedPaths, ...removedStoredPaths]),
+    );
+
+    let cleanupWarning = "";
+
+    if (cleanupPaths.length > 0) {
+      try {
+        const { error: cleanupError } = await supabase.storage
+          .from("store-media")
+          .remove(cleanupPaths);
+
+        if (cleanupError) {
+          cleanupWarning =
+            " The product was saved, but some old or unused image files could not be deleted from Storage.";
+        }
+      } catch {
+        cleanupWarning =
+          " The product was saved, but some old or unused image files could not be deleted from Storage.";
+      }
+    }
+
+    let draftWarning = "";
+
+    if (!wasEditing && user?.id) {
+      try {
+        await deleteProductDraft(`${user.id}:new-product`);
+      } catch {
+        draftWarning =
+          " The product was saved, but its local draft could not be cleared.";
+      }
+    }
+
+    const skippedImageCount =
+      preparationFailures + failedUploadCount;
+
+    resetProductForm();
+
+    await loadProducts();
+
+    const successMessage = wasEditing
+      ? "Product updated successfully."
+      : "Product added successfully.";
+
+    setMessage(
+      successMessage +
+        (skippedImageCount > 0
+          ? ` ${skippedImageCount} unsuccessful image(s) were skipped. Only verified images were saved.`
+          : "") +
+        cleanupWarning +
+        draftWarning,
+    );
+  } catch (error) {
+    setErrorMessage(
+      error instanceof Error
+        ? error.message
+        : "The product could not be saved. Your pending images have been kept.",
+    );
+  } finally {
+    setUploadingImages(false);
+    setSaving(false);
+  }
+    }
+  
   function startEditingCategory(category: Category) {
     setShowCategoryForm(true);
     setEditingCategoryId(category.id);
@@ -1091,21 +1731,57 @@ if (imageUploadError) {
       <button
         className="btn btn-primary"
         type="button"
-        onClick={() => {
-          clearImageUploadTracker();
-          setMessage("");
-          setErrorMessage("");
-          setForm(emptyForm);
-          setEditingId(null);
-          setShowProductForm(true);
-        }}
+        onClick={() => void openNewProductForm()}
+disabled={checkingProductDraft}
       >
         <Plus className="mr-2 h-4 w-4" />
         Add product
       </button>
     </div>  
-     
-      {showProductForm && (
+     {showProductForm && checkingProductDraft && (
+  <div className={panelClass}>
+    Checking for an unfinished product saved on this device…
+  </div>
+)}
+
+{showProductForm &&
+  showProductDraftPrompt &&
+  availableProductDraft && (
+    <section className={`${panelClass} space-y-3`}>
+      <div>
+        <h3 className="text-lg font-semibold">
+          Unfinished product found
+        </h3>
+
+        <p className="mt-1 text-sm text-muted-foreground">
+          You have an unfinished product saved on this device.
+          Would you like to continue where you left off?
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={resumeProductDraft}
+        >
+          Resume
+        </button>
+
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() => void discardProductDraft()}
+        >
+          Discard
+        </button>
+      </div>
+    </section>
+  )}
+  
+      {showProductForm &&
+  !checkingProductDraft &&
+  !showProductDraftPrompt && (
         <form onSubmit={saveProduct} className={`${panelClass} space-y-4`}>
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-semibold">
@@ -1114,7 +1790,7 @@ if (imageUploadError) {
             <button
               type="button"
               className={buttonClass}
-              onClick={resetProductForm}
+              onClick={closeProductForm}
             >
               Close
             </button>
@@ -1346,7 +2022,7 @@ if (imageUploadError) {
                 </div>
               ))}
               
-            {pendingProductImages.map((image, index) => (
+            {pendingProductImages.map((image) => (
   <div
     key={image.id}
     className="relative aspect-square overflow-hidden rounded-xl border"
@@ -1356,12 +2032,24 @@ if (imageUploadError) {
       alt={image.name}
       className="h-full w-full object-cover"
     />
+
     <span className="absolute bottom-1 left-1 rounded bg-black/70 px-2 py-1 text-[10px] text-white">
       Pending image
     </span>
+
+    <button
+      type="button"
+      aria-label={`Remove pending image ${image.name}`}
+      title="Remove this pending image"
+      disabled={saving || uploadingImages}
+      onClick={() => removePendingProductImage(image.id)}
+      className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/80 text-white disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      <X className="h-4 w-4" />
+    </button>
   </div>
 ))}
-            </div>
+      </div>
           </section>
 
           <div className="flex flex-wrap gap-4">
@@ -1399,7 +2087,7 @@ if (imageUploadError) {
             <button
               className={buttonClass}
               type="button"
-              onClick={resetProductForm}
+              onClick={closeProductForm}
             >
               Cancel
             </button>
