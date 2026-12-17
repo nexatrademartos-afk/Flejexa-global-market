@@ -232,6 +232,15 @@ type ProductImageUploadStatus = {
   error?: string;
 };
 
+type PendingProductImage = {
+  id: string;
+  name: string;
+  blob: Blob;
+  previewUrl: string;
+  originalBytes: number;
+  compressedBytes: number;
+};
+
 const MAX_PRODUCT_IMAGES = 5;
 
     function formatImageUploadBytes(bytes: number): string {
@@ -314,6 +323,9 @@ const [searchText, setSearchText] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(false);
   const [imageUploadError, setImageUploadError] = useState(false);
+  const [pendingProductImages, setPendingProductImages] = useState<
+  PendingProductImage[]
+>([]);
   const [imageUploadStatuses, setImageUploadStatuses] = useState<
   ProductImageUploadStatus[]
 >([]);
