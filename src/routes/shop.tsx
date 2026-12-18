@@ -388,6 +388,9 @@ function Shop() {
     isSearchMode,
     searchProducts,
   ]);
+
+      // Use independent pagination for browsing and intelligent search.
+  const hasMore = isSearchMode ? searchHasMore : hasBrowseMore;
   
     // Load the next page from the active catalogue mode.
   const loadNextBatch = useCallback(async () => {
@@ -461,9 +464,6 @@ function Shop() {
     products.length,
   ]);
   
-    // Use independent pagination for browsing and intelligent search.
-  const hasMore = isSearchMode ? searchHasMore : hasBrowseMore;
-
   // Automatically reveal products and fetch additional batches as the
   // customer approaches the bottom of the catalogue.
   useEffect(() => {
