@@ -42,6 +42,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { BRAND } from "@/lib/brand";
 import { AdminAiCopilot } from "@/components/admin/AdminAiCopilot";
+import { StaffDirectory } from "@/components/admin/StaffDirectory";
 import { RoleApplicationCard, RoleApplicationDossier, applicationSearchText, type DossierState } from "@/components/admin/RoleApplicationDossier";
 import { dossierFor, loadRoleApplicationDossiers, type AdminApplicationDossier } from "@/lib/role-application-dossier";
 import { compressProductImage } from "@/lib/product-image";
@@ -373,6 +374,7 @@ const [loadingProductDrafts, setLoadingProductDrafts] =
   const [applicationDossiers, setApplicationDossiers] = useState<AdminApplicationDossier[]>([]);
   const [dossierState, setDossierState] = useState<DossierState>({ status: "loading" });
   const [openApplicationId, setOpenApplicationId] = useState<string | null>(null);
+  const [staffSection, setStaffSection] = useState<"applications" | "directory">("applications");
   const [lowStockThreshold, setLowStockThreshold] = useState(5);
 
   const loadProducts = useCallback(async () => {
@@ -1825,11 +1827,138 @@ async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
     return <div className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Inventory & warehouses</h2><p className="mt-1 text-sm text-muted-foreground">Current stock is managed per product. Warehouse transfers are not configured yet.</p></div><label className="flex items-center gap-2 text-sm">Low-stock threshold <input type="number" min="0" value={lowStockThreshold} onChange={(e) => setLowStockThreshold(Math.max(0, Number(e.target.value)))} className="field w-20" /></label></div><div className="grid gap-3 sm:grid-cols-3"><StatCard label="Tracked products" value={String(products.length)} note="Product records" /><StatCard label="Low / out of stock" value={String(lowStockProducts.length)} note={`At or below ${lowStockThreshold} units`} /><StatCard label="Total units" value={String(products.reduce((sum, item) => sum + item.stock, 0))} note="Across all products" /></div><div className="flex gap-2"><input value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search product or SKU" className="field flex-1" /><select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="field w-auto"><option value="all">All stock</option><option value="low-stock">Low stock</option><option value="out-of-stock">Out of stock</option></select></div><div className="overflow-x-auto rounded-2xl border"><table className="w-full min-w-[680px] text-left text-sm"><thead className="bg-muted/60 text-xs uppercase text-muted-foreground"><tr><th className="p-3">Product</th><th className="p-3">SKU</th><th className="p-3">Stock</th><th className="p-3">Status</th><th className="p-3">Adjust</th></tr></thead><tbody>{filteredProducts.map((product) => <tr key={product.id} className="border-t"><td className="p-3 font-medium">{product.name}</td><td className="p-3">{product.sku || "—"}</td><td className="p-3 font-bold">{product.stock}</td><td className="p-3">{product.stock <= 0 ? <span className="text-red-400">Out of stock</span> : product.stock <= lowStockThreshold ? <span className="text-amber-400">Low stock</span> : <span className="text-emerald-400">In stock</span>}</td><td className="p-3"><div className="flex items-center gap-2"><button type="button" className="btn btn-outline px-2 py-1" onClick={() => void updateStock(product, product.stock - 1)} aria-label="Decrease stock"><Minus className="h-4 w-4" /></button><input type="number" min="0" defaultValue={product.stock} key={`${product.id}-${product.stock}`} onBlur={(e) => { const next = Number(e.currentTarget.value); if (Number.isFinite(next) && next !== product.stock) void updateStock(product, next); }} className="field w-20" /><button type="button" className="btn btn-outline px-2 py-1" onClick={() => void updateStock(product, product.stock + 1)} aria-label="Increase stock"><Plus className="h-4 w-4" /></button></div></td></tr>)}</tbody></table>{!filteredProducts.length && <p className="p-4 text-sm text-muted-foreground">No products match this filter.</p>}</div></div>;
   }
 
-  function renderApplications(suppliersOnly = false) {
-    const visible = filteredApplications.filter((application) => suppliersOnly ? application.requested_role === "partner" : true);
-    const openApplication = openApplicationId ? applications.find((application) => application.id === openApplicationId) ?? null : null;
-    return <div className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">{suppliersOnly ? "Suppliers & partners" : "Staff & role approvals"}</h2><p className="mt-1 text-sm text-muted-foreground">Review role applications. Approving an application assigns the requested role; employment activation and operational onboarding remain separate.</p></div><span className="rounded-full bg-amber-500/10 px-3 py-1 text-sm text-amber-300">{pendingApplications} pending</span></div><div className="flex flex-wrap gap-2"><input value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search name, FJX ID, role or reference" className="field flex-1" /><select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="field w-auto"><option value="all">All applications</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>{dossierState.status !== "ok" && dossierState.status !== "loading" && applications.length > 0 && <p className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{dossierState.message}</p>}<div className="grid gap-3 lg:grid-cols-2">{visible.map((application) => <RoleApplicationCard key={application.id} application={application} dossier={dossierFor(application, applicationDossiers)} dossierState={dossierState} onOpen={() => setOpenApplicationId(application.id)} />)}{!visible.length && <div className={`${panelClass} lg:col-span-2`}>No applications found.</div>}</div>{openApplication && <RoleApplicationDossier application={openApplication} dossier={dossierFor(openApplication, applicationDossiers)} dossierState={dossierState} currentUserId={user?.id ?? null} reviewNote={reviewNotes[openApplication.id] ?? ""} onReviewNoteChange={(value) => setReviewNotes((current) => ({ ...current, [openApplication.id]: value }))} onReview={(status) => void reviewApplication(openApplication, status)} onClose={() => setOpenApplicationId(null)} />}</div>;
-  }
+  
+function renderApplications(suppliersOnly = false) {
+  const visible = filteredApplications.filter((application) =>
+    suppliersOnly ? application.requested_role === "partner" : true
+  );
+
+  const openApplication = openApplicationId
+    ? applications.find((application) => application.id === openApplicationId) ?? null
+    : null;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold">
+            {suppliersOnly ? "Suppliers & partners" : "Staff & role approvals"}
+          </h2>
+
+          <p className="mt-1 text-sm text-muted-foreground">
+            Review role applications. Approving an application assigns the requested
+            role; employment activation and operational onboarding remain separate.
+          </p>
+        </div>
+
+        <span className="rounded-full bg-amber-500/10 px-3 py-1 text-sm text-amber-300">
+          {pendingApplications} pending
+        </span>
+      </div>
+
+      {!suppliersOnly && (
+        <div className="flex flex-wrap gap-2 border-b border-border pb-3">
+          <button
+            type="button"
+            onClick={() => setStaffSection("applications")}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              staffSection === "applications"
+                ? "border border-gold bg-gold/10 text-gold"
+                : "border border-border text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Applications ({applications.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStaffSection("directory")}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              staffSection === "directory"
+                ? "border border-gold bg-gold/10 text-gold"
+                : "border border-border text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Staff Directory
+          </button>
+        </div>
+      )}
+
+      {!suppliersOnly && staffSection === "directory" ? (
+        <StaffDirectory />
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <input
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="Search name, FJX ID, role or reference"
+              className="field flex-1"
+            />
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="field w-auto"
+            >
+              <option value="all">All applications</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </div>
+
+          {dossierState.status !== "ok" &&
+            dossierState.status !== "loading" &&
+            applications.length > 0 && (
+              <p className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                {dossierState.message}
+              </p>
+            )}
+
+          <div className="grid gap-3 lg:grid-cols-2">
+            {visible.map((application) => (
+              <RoleApplicationCard
+                key={application.id}
+                application={application}
+                dossier={dossierFor(application, applicationDossiers)}
+                dossierState={dossierState}
+                onOpen={() => setOpenApplicationId(application.id)}
+              />
+            ))}
+
+            {!visible.length && (
+              <div className={`${panelClass} lg:col-span-2`}>
+                No applications found.
+              </div>
+            )}
+          </div>
+
+          {openApplication && (
+            <RoleApplicationDossier
+              application={openApplication}
+              dossier={dossierFor(openApplication, applicationDossiers)}
+              dossierState={dossierState}
+              currentUserId={user?.id ?? null}
+              reviewNote={reviewNotes[openApplication.id] ?? ""}
+              onReviewNoteChange={(value) =>
+                setReviewNotes((current) => ({
+                  ...current,
+                  [openApplication.id]: value,
+                }))
+              }
+              onReview={(status) =>
+                void reviewApplication(openApplication, status)
+              }
+              onClose={() => setOpenApplicationId(null)}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
 
   function renderMarketing() {
     return <div className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Marketing & banners</h2><p className="mt-1 text-sm text-muted-foreground">Manage published storefront banners. This does not create discount codes.</p></div><button className="btn btn-primary" type="button" onClick={() => { setBannerForm(emptyBannerForm); setEditingBannerId(null); setShowBannerForm(true); }}><Plus className="mr-2 h-4 w-4" />Add banner</button></div>{showBannerForm && <form onSubmit={saveBanner} className={`${panelClass} space-y-4`}><div className="grid gap-4 sm:grid-cols-2"><label className="grid gap-1 text-sm">Title *<input required className="field" value={bannerForm.title} onChange={(e) => updateBannerForm("title", e.target.value)} /></label><label className="grid gap-1 text-sm">Subtitle<input className="field" value={bannerForm.subtitle} onChange={(e) => updateBannerForm("subtitle", e.target.value)} /></label><label className="grid gap-1 text-sm">Image URL<input type="url" className="field" value={bannerForm.image_url} onChange={(e) => updateBannerForm("image_url", e.target.value)} /></label><label className="grid gap-1 text-sm">Display order<input type="number" min="0" step="1" className="field" value={bannerForm.sort_order} onChange={(e) => updateBannerForm("sort_order", e.target.value)} /></label><label className="grid gap-1 text-sm">Button text<input className="field" value={bannerForm.cta_text} onChange={(e) => updateBannerForm("cta_text", e.target.value)} /></label><label className="grid gap-1 text-sm">Button link<input className="field" value={bannerForm.cta_link} onChange={(e) => updateBannerForm("cta_link", e.target.value)} /></label></div><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={bannerForm.is_active} onChange={(e) => updateBannerForm("is_active", e.target.checked)} />Active banner</label><div className="flex gap-2"><button className="btn btn-primary" disabled={saving}>{saving ? "Saving…" : editingBannerId ? "Save banner" : "Create banner"}</button><button className={buttonClass} type="button" onClick={resetBannerForm}>Cancel</button></div></form>}<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{banners.map((banner) => <article key={banner.id} className={panelClass}>{banner.image_url && <img src={banner.image_url} alt="" className="mb-3 h-36 w-full rounded-xl object-cover" />}<h3 className="font-semibold">{banner.title}</h3><p className="mt-1 text-sm text-muted-foreground">{banner.subtitle || "No subtitle"}</p><p className="mt-2 text-xs">Order {banner.sort_order} · {banner.is_active ? "Active" : "Inactive"}</p><div className="mt-3 flex flex-wrap gap-2"><button className={buttonClass} type="button" onClick={() => startEditingBanner(banner)}>Edit</button><button className={buttonClass} type="button" onClick={() => void toggleBanner(banner)}>{banner.is_active ? "Deactivate" : "Activate"}</button><button className={buttonClass} type="button" onClick={() => void deleteBanner(banner)}>Delete</button></div></article>)}</div>{!banners.length && <div className={panelClass}>No banners yet. Add a banner to begin.</div>}</div>;
