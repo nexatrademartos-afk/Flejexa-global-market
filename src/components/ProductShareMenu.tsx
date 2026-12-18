@@ -159,19 +159,18 @@ export function ProductShareMenu({
             <span>Facebook</span>
           </a>
 
-          <button
+                    <button
             type="button"
             role="menuitem"
             onClick={copyProductLink}
             className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
-  copyStatus === "success"
-    ? "bg-emerald-500/15 text-emerald-300"
-    : "text-white hover:bg-[#303B4A]"
-}`}
+              copyStatus === "success"
+                ? "bg-emerald-500/15 text-emerald-300"
+                : "text-white hover:bg-[#303B4A]"
+            }`}
+          >
             <span>
-              {copyStatus === "success"
-                ? "Copied!"
-                : "Copy Link"}
+              {copyStatus === "success" ? "Copied!" : "Copy Link"}
             </span>
           </button>
 
