@@ -1,4 +1,3 @@
-
 export type StoredProductDraftImage = {
   id: string;
   name: string;
