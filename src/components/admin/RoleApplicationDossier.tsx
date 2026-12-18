@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -6,6 +6,7 @@ import {
   FileText,
   IdCard,
   Loader2,
+  RotateCcw,
   ShieldCheck,
   Truck,
   UserRound,
@@ -26,6 +27,18 @@ import {
   type DeliveryFieldKey,
   type DossierLoadResult,
 } from "@/lib/role-application-dossier";
+import {
+  cachedReviewTimeline,
+  isHistoricalFallback,
+  loadReviewTimeline,
+  reviewEventKind,
+  reviewEventSourceLabel,
+  reviewTimelineCacheKey,
+  storeReviewTimeline,
+  type ReviewEventKind,
+  type RoleApplicationReviewEvent,
+  type ReviewTimelineResult,
+} from "@/lib/role-application-review-timeline";
 
 type RoleApplication = Tables<"role_applications">;
 
@@ -328,6 +341,167 @@ function DeliveryDetails({ application }: { application: RoleApplication }) {
   );
 }
 
+type TimelineState = { key: string } & (
+  | { status: "loading" }
+  | Exclude<ReviewTimelineResult, { status: "ok" }>
+  | { status: "ok"; events: RoleApplicationReviewEvent[] }
+);
+
+/** Loads the selected application's timeline; ignores responses for any other application. */
+function useReviewTimeline(application: RoleApplication) {
+  const key = reviewTimelineCacheKey(application);
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<TimelineState>(() => {
+    const cached = cachedReviewTimeline(key);
+    return cached ? { key, status: "ok", events: cached } : { key, status: "loading" };
+  });
+
+  useEffect(() => {
+    const cached = cachedReviewTimeline(key);
+    if (cached) {
+      setState({ key, status: "ok", events: cached });
+      return;
+    }
+    let active = true;
+    setState({ key, status: "loading" });
+    void loadReviewTimeline(application.id).then((result) => {
+      if (!active) return;
+      if (result.status === "ok") storeReviewTimeline(key, result.events);
+      setState({ key, ...result });
+    });
+    return () => {
+      active = false;
+    };
+  }, [key, application.id, attempt]);
+
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  // Never show a state that belongs to a different application or review state.
+  const current: TimelineState = state.key === key ? state : { key, status: "loading" };
+  return { state: current, retry };
+}
+
+const EVENT_TITLES: Record<ReviewEventKind, string> = {
+  submitted: "Application submitted",
+  approved: "Application approved",
+  rejected: "Application rejected",
+  other: "",
+};
+
+const EVENT_TONES: Record<ReviewEventKind, string> = {
+  submitted: "bg-sky-400",
+  approved: "bg-emerald-400",
+  rejected: "bg-red-400",
+  other: "bg-muted-foreground",
+};
+
+function eventTitle(event: RoleApplicationReviewEvent): string {
+  const kind = reviewEventKind(event);
+  if (kind !== "other") return EVENT_TITLES[kind];
+  const label = event.event_type.replace(/[_-]+/g, " ");
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+function TimelineEvent({
+  event,
+  currentUserId,
+}: {
+  event: RoleApplicationReviewEvent;
+  currentUserId: string | null;
+}) {
+  const kind = reviewEventKind(event);
+  const isDecision = kind === "approved" || kind === "rejected" || Boolean(event.decision);
+  const source = reviewEventSourceLabel(event);
+  const fallback = isHistoricalFallback(event);
+  const actor =
+    event.actor_name ??
+    (event.actor_user_id && event.actor_user_id === currentUserId ? "You" : null);
+  return (
+    <li className="relative pl-6" data-testid="review-event" data-kind={kind}>
+      <span className={`absolute left-0 top-1.5 h-2.5 w-2.5 rounded-full ${EVENT_TONES[kind]}`} />
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-medium">{eventTitle(event)}</p>
+        <time className="text-xs text-muted-foreground" dateTime={event.event_at}>
+          {formatDate(event.event_at) ?? event.event_at}
+        </time>
+      </div>
+      {isDecision && (
+        <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+          <Field label="Reviewer" value={actor} fallback="Reviewer name not recorded" />
+          <Field label="Reviewer email" value={event.actor_email} fallback="Email not recorded" />
+          <Field
+            label="Decision"
+            value={event.decision ? statusLabel(event.decision) : null}
+            fallback="Not recorded"
+          />
+          <Field label="Review notes" value={event.review_notes} wide fallback="No review notes" />
+        </dl>
+      )}
+      {source && (
+        <p className={`mt-1 text-xs ${fallback ? "text-amber-300" : "text-muted-foreground"}`}>
+          {source}
+        </p>
+      )}
+    </li>
+  );
+}
+
+function ReviewTimeline({
+  application,
+  currentUserId,
+}: {
+  application: RoleApplication;
+  currentUserId: string | null;
+}) {
+  const { state, retry } = useReviewTimeline(application);
+  const isPending = application.status.toLowerCase() === "pending";
+
+  if (state.status === "loading")
+    return (
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        Loading review history…
+      </p>
+    );
+  if (state.status !== "ok")
+    return (
+      <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+        <p className="flex items-start gap-2">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          {state.message}
+        </p>
+        <button type="button" className="btn btn-outline px-3 py-1 text-xs" onClick={retry}>
+          <RotateCcw className="mr-1 h-3 w-3" />
+          Try again
+        </button>
+      </div>
+    );
+
+  const hasDecision = state.events.some((event) => {
+    const kind = reviewEventKind(event);
+    return kind === "approved" || kind === "rejected";
+  });
+  return (
+    <div className="space-y-3">
+      {state.events.length > 0 ? (
+        <ol className="space-y-4 border-l border-border pl-2">
+          {state.events.map((event) => (
+            <TimelineEvent key={event.event_id} event={event} currentUserId={currentUserId} />
+          ))}
+        </ol>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          No review events have been recorded for this application.
+        </p>
+      )}
+      {isPending && !hasDecision && (
+        <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+          Awaiting review. No decision has been made on this application yet.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function RoleApplicationDossier({
   application,
   dossier,
@@ -360,11 +534,6 @@ export function RoleApplicationDossier({
     application.requested_role === "delivery"
       ? submittedLegalName(parseDeliveryApplicationData(readApplicationData(application)))
       : null;
-  const reviewer = application.reviewed_by
-    ? application.reviewed_by === currentUserId
-      ? "You"
-      : `Reviewer account ${application.reviewed_by.slice(0, 8)}`
-    : null;
   const isPending = application.status.toLowerCase() === "pending";
 
   return (
@@ -454,31 +623,16 @@ export function RoleApplicationDossier({
           <Section
             icon={<ShieldCheck className="h-5 w-5" />}
             title="Review history"
-            note="Only what this application record stores. A full event timeline is not recorded yet."
+            note="Recorded events for this application, oldest first."
           >
-            <dl className="grid gap-3 sm:grid-cols-2">
-              <Field label="Submitted" value={formatDate(application.created_at)} />
-              <Field label="Current status" value={statusLabel(application.status)} />
-              <Field
-                label="Reviewed"
-                value={formatDate(application.reviewed_at)}
-                fallback="Not reviewed yet"
-              />
-              <Field label="Reviewer" value={reviewer} fallback="Not recorded" />
-              <Field
-                label="Review notes"
-                value={application.review_notes}
-                wide
-                fallback="No review notes"
-              />
-            </dl>
+            <ReviewTimeline application={application} currentUserId={currentUserId} />
           </Section>
 
           {isPending && (
             <Section
               icon={<CheckCircle2 className="h-5 w-5" />}
               title="Decision"
-              note="Approving updates the application only. Role assignment and Delivery onboarding remain separate steps."
+              note="Approval verifies the requested role and adds that role to the applicant's existing FleJexa identity. Employment activation, operational assignments and payments remain separate processes."
             >
               <div className="space-y-3">
                 <textarea
