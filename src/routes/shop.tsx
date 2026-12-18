@@ -14,6 +14,8 @@ import { EmptyState, SkeletonGrid } from "@/components/states";
 import {
   fetchStoreCatalogue,
   fetchNextStoreProducts,
+  interpretStorefrontSearch,
+  fetchStorefrontSearchPage,
   type StoreCategory,
   type StoreProduct,
   type StoreBanner,
@@ -191,7 +193,7 @@ function Shop() {
     Boolean(initialCatalogue?.isOfflineSnapshot),
   );
 
-  const [hasMore, setHasMore] = useState(
+    const [hasBrowseMore, setHasBrowseMore] = useState(
     Boolean(
       initialCatalogue &&
         !initialCatalogue.isOfflineSnapshot &&
@@ -202,7 +204,18 @@ function Shop() {
   const [visibleCount, setVisibleCount] = useState(8);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreProductsError, setMoreProductsError] = useState(false);
+  // Dedicated state for intelligent database search.
+  const [searchProducts, setSearchProducts] = useState<StoreProduct[]>([]);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState(false);
+  const [searchHasMore, setSearchHasMore] = useState(false);
+  const [correctedQuery, setCorrectedQuery] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchTerms, setSearchTerms] = useState<string[]>([]);
+  const [searchCategoryId, setSearchCategoryId] = useState<string | null>(null);
 
+  const isSearchMode = Boolean(q?.trim());
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const loadingMoreRef = useRef(false);
 
@@ -227,7 +240,7 @@ function Shop() {
 
         setIsOfflineSnapshot(Boolean(catalogue.isOfflineSnapshot));
 
-        setHasMore(
+        setHasBrowseMore(
           !catalogue.isOfflineSnapshot &&
             catalogue.products.length >= 500,
         );
@@ -239,7 +252,7 @@ function Shop() {
           setProducts([]);
           setCategories([]);
           setBanners([]);
-          setHasMore(false);
+          setHasBrowseMore(false);
         }
       } finally {
         if (active) {
@@ -255,9 +268,105 @@ function Shop() {
     };
   }, [initialCatalogue]);
 
-  // Apply the existing category and search rules to every loaded product.
+    // Resolve the selected category to its database ID for search.
+  const selectedCategoryId = useMemo(() => {
+    if (!category) return null;
+
+    const selected = categories.find(
+      (item) =>
+        item.id === category ||
+        item.slug === category ||
+        item.name.toLowerCase() === category.toLowerCase(),
+    );
+
+    return selected?.id ?? null;
+  }, [categories, category]);
+
+  // Search the real database catalogue when a search query is submitted.
+  useEffect(() => {
+    const term = q?.trim() ?? "";
+
+    if (!term) {
+      setSearchProducts([]);
+      setSearchTotal(0);
+      setSearchLoading(false);
+      setSearchError(false);
+      setSearchHasMore(false);
+      setCorrectedQuery(null);
+      setSearchQuery("");
+      setSearchTerms([]);
+      setSearchCategoryId(null);
+      return;
+    }
+
+    let active = true;
+
+    async function runIntelligentSearch() {
+      setSearchLoading(true);
+      setSearchError(false);
+      setSearchProducts([]);
+      setSearchTotal(0);
+      setSearchHasMore(false);
+      setCorrectedQuery(null);
+
+      try {
+        // Gemini interprets the submitted query once.
+        // Its fallback keeps ordinary keyword search working.
+        const interpretation = await interpretStorefrontSearch(term);
+
+        if (!active) return;
+
+        const normalizedQuery =
+          interpretation.normalized_query.trim() || term;
+
+        setSearchQuery(normalizedQuery);
+        setSearchTerms(interpretation.search_terms);
+        setSearchCategoryId(selectedCategoryId);
+        setCorrectedQuery(interpretation.corrected_query);
+
+        // The database, not Gemini, decides which products exist.
+        const result = await fetchStorefrontSearchPage(
+          normalizedQuery,
+          interpretation.search_terms,
+          selectedCategoryId,
+          0,
+          24,
+        );
+
+        if (!active) return;
+
+        setSearchProducts(result.products);
+        setSearchTotal(result.total);
+        setSearchHasMore(result.products.length < result.total);
+      } catch (error) {
+        console.error("Intelligent Shop search failed:", error);
+
+        if (active) {
+          setSearchError(true);
+          setSearchProducts([]);
+          setSearchTotal(0);
+          setSearchHasMore(false);
+        }
+      } finally {
+        if (active) {
+          setSearchLoading(false);
+        }
+      }
+    }
+
+    void runIntelligentSearch();
+
+    return () => {
+      active = false;
+    };
+  }, [q, selectedCategoryId]);
+
+  // Browse mode retains the existing local category filtering.
+  // Search mode displays only products returned by the database search.
   const filteredProducts = useMemo(() => {
-    const term = (q ?? "").trim().toLowerCase();
+    if (isSearchMode) {
+      return searchProducts;
+    }
 
     return products.filter((product) => {
       const productCategory = categories.find(
@@ -270,18 +379,17 @@ function Shop() {
         productCategory?.slug === category ||
         productCategory?.name.toLowerCase() === category.toLowerCase();
 
-      const matchesSearch =
-        !term ||
-        product.name.toLowerCase().includes(term) ||
-        product.slug.toLowerCase().includes(term) ||
-        (productCategory?.name.toLowerCase().includes(term) ?? false);
-
-      return matchesCategory && matchesSearch;
+      return matchesCategory;
     });
-  }, [products, categories, category, q]);
-
-  // Fetch the next 100 products when the currently loaded catalogue
-  // reaches its end.
+  }, [
+    products,
+    categories,
+    category,
+    isSearchMode,
+    searchProducts,
+  ]);
+  
+    // Load the next page from the active catalogue mode.
   const loadNextBatch = useCallback(async () => {
     if (
       loadingMoreRef.current ||
@@ -296,22 +404,45 @@ function Shop() {
     setMoreProductsError(false);
 
     try {
-      const batch = await fetchNextStoreProducts(products.length, 100);
-
-      setProducts((current) => {
-        const existingIds = new Set(
-          current.map((product) => product.id),
+      if (isSearchMode) {
+        const result = await fetchStorefrontSearchPage(
+          searchQuery,
+          searchTerms,
+          searchCategoryId,
+          searchProducts.length,
+          24,
         );
 
-        const newProducts = batch.filter(
-          (product) => !existingIds.has(product.id),
+        setSearchProducts((current) => [
+          ...current,
+          ...result.products,
+        ]);
+
+        setSearchTotal(result.total);
+
+        setSearchHasMore(
+          searchProducts.length + result.products.length < result.total,
+        );
+      } else {
+        const batch = await fetchNextStoreProducts(
+          products.length,
+          100,
         );
 
-        return [...current, ...newProducts];
-      });
+        setProducts((current) => {
+          const existingIds = new Set(
+            current.map((product) => product.id),
+          );
 
-      // A short batch means the database has no further products.
-      setHasMore(batch.length === 100);
+          const newProducts = batch.filter(
+            (product) => !existingIds.has(product.id),
+          );
+
+          return [...current, ...newProducts];
+        });
+
+        setHasBrowseMore(batch.length === 100);
+      }
     } catch (error) {
       console.error("Unable to load more shop products:", error);
       setMoreProductsError(true);
@@ -319,35 +450,19 @@ function Shop() {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [products.length, hasMore, isOfflineSnapshot]);
-
-  // Reset the visible product count when the customer changes filters.
-  useEffect(() => {
-    setVisibleCount(8);
-  }, [category, q]);
-
-  // If the current batch contains no matches, keep searching subsequent
-  // batches before displaying the final empty state.
-  useEffect(() => {
-    if (
-      !loading &&
-      !loadError &&
-      filteredProducts.length === 0 &&
-      hasMore &&
-      !loadingMore &&
-      !moreProductsError
-    ) {
-      void loadNextBatch();
-    }
   }, [
-    loading,
-    loadError,
-    filteredProducts.length,
     hasMore,
-    loadingMore,
-    moreProductsError,
-    loadNextBatch,
+    isOfflineSnapshot,
+    isSearchMode,
+    searchQuery,
+    searchTerms,
+    searchCategoryId,
+    searchProducts.length,
+    products.length,
   ]);
+  
+    // Use independent pagination for browsing and intelligent search.
+  const hasMore = isSearchMode ? searchHasMore : hasBrowseMore;
 
   // Automatically reveal products and fetch additional batches as the
   // customer approaches the bottom of the catalogue.
@@ -460,7 +575,7 @@ function Shop() {
       )}
 
       {/* Main continuous product catalogue. */}
-      {loading ? (
+       {loading || searchLoading ? (
         <section aria-live="polite" className="space-y-3">
           <p className="text-sm text-muted-foreground">
             Loading available products...
@@ -468,7 +583,7 @@ function Shop() {
 
           <SkeletonGrid count={8} />
         </section>
-      ) : loadError ? (
+        ) : loadError || searchError ? (
         <div
           role="alert"
           className="rounded-xl border border-red-500/40 bg-red-950/20 p-5"
@@ -490,7 +605,7 @@ function Shop() {
             Try again
           </button>
         </div>
-      ) : filteredProducts.length === 0 && !hasMore ? (
+            ) : filteredProducts.length === 0 && !hasMore ? (
         <EmptyState
           title="No products found"
           body="Try another search term or choose a different category."
@@ -507,11 +622,36 @@ function Shop() {
       ) : (
         <>
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              Showing {filteredProducts.length} matching{" "}
-              {filteredProducts.length === 1 ? "product" : "products"}
-            </p>
+                       <div className="text-sm text-muted-foreground">
+              {isSearchMode ? (
+                <>
+                  Showing {filteredProducts.length} of {searchTotal} matching{" "}
+                  {searchTotal === 1 ? "product" : "products"}
+                </>
+              ) : (
+                <>
+                  Showing {filteredProducts.length} matching{" "}
+                  {filteredProducts.length === 1 ? "product" : "products"}
+                </>
+              )}
 
+              {correctedQuery && (
+                <p className="mt-2">
+                  Did you mean{" "}
+                  <Link
+                    to="/shop"
+                    search={{
+                      q: correctedQuery,
+                      category,
+                    }}
+                    className="font-semibold text-gold hover:underline"
+                  >
+                    {correctedQuery}
+                  </Link>
+                  ?
+                </p>
+              )}
+            </div>
             {category && (
               <Link
                 to="/shop"
