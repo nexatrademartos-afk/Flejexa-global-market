@@ -2038,7 +2038,8 @@ async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
     <Plus className="mr-2 h-4 w-4" />
     Add product
   </button>
-    </div>  
+    </div>
+  </div>
      {showProductForm && checkingProductDraft && (
   <div className={panelClass}>
     Checking for an unfinished product saved on this device…
