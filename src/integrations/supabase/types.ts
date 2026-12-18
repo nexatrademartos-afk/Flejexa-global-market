@@ -975,6 +975,43 @@ profiles: {
     created_at: string
   }[]
   }
+      
+      search_storefront_products: {
+        Args: {
+          p_query: string
+          p_search_terms?: string[]
+          p_category_id?: string | null
+          p_offset?: number
+          p_limit?: number
+        }
+        Returns: {
+          product_id: string
+          product_name: string
+          product_slug: string
+          product_description: string | null
+          current_price: number
+          compare_at_price: number | null
+          discount_percent: number | null
+          stock_quantity: number
+          availability: string
+          category_id: string
+          category_name: string
+          category_description: string | null
+          brand: string | null
+          sku: string | null
+          image_url: string | null
+          gallery: Json
+          colours: Json
+          sizes: Json
+          specifications: Json
+          delivery_info: string | null
+          merchandising_tags: string[] | null
+          is_featured: boolean
+          search_rank: number
+          total_count: number
+        }[]
+      }
+
   review_role_application: {
         Args: {
           p_application_id: string
