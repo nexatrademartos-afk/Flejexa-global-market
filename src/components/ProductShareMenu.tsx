@@ -87,6 +87,10 @@ export function ProductShareMenu({
     }
 
     setCopyStatus(copied ? "success" : "error");
+
+if (copied) {
+  setIsOpen(false);
+}
   }
 
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(
