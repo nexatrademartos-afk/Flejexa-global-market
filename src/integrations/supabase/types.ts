@@ -983,6 +983,11 @@ profiles: {
           p_category_id?: string | null
           p_offset?: number
           p_limit?: number
+          p_min_price?: number | null
+          p_max_price?: number | null
+          p_audience_terms?: string[]
+          p_colour_terms?: string[]
+          p_size_terms?: string[]
         }
         Returns: {
           product_id: string
