@@ -70,6 +70,42 @@ export async function getProductDraft<TForm>(
   }
 }
 
+export async function getProductDrafts<TForm>(
+  adminUserId: string,
+): Promise<ProductDraftRecord<TForm>[]> {
+  const database = await openProductDraftDatabase();
+
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = database.transaction(STORE_NAME, "readonly");
+      const request = transaction.objectStore(STORE_NAME).getAll();
+
+      request.onsuccess = () => {
+        const drafts = (
+          (request.result as ProductDraftRecord<TForm>[] | undefined) ?? []
+        )
+          .filter(
+            (draft) =>
+              draft.adminUserId === adminUserId &&
+              draft.key.startsWith(`${adminUserId}:draft:`),
+          )
+          .sort(
+            (a, b) =>
+              new Date(b.savedAt).getTime() -
+              new Date(a.savedAt).getTime(),
+          );
+
+        resolve(drafts);
+      };
+
+      request.onerror = () =>
+        reject(request.error ?? new Error("Could not load saved product drafts."));
+    });
+  } finally {
+    database.close();
+  }
+}
+
 export async function saveProductDraft<TForm>(
   draft: ProductDraftRecord<TForm>,
 ): Promise<void> {
