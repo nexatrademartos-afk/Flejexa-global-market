@@ -38,6 +38,19 @@ export interface StoreProduct {
   merchandising_tags?: string[] | null;
 }
 
+export interface StorefrontSearchInterpretation {
+  normalized_query: string;
+  search_terms: string[];
+  corrected_query: string | null;
+  correction_confidence: number;
+  status: "success" | "unavailable";
+}
+
+export interface StorefrontSearchPage {
+  products: StoreProduct[];
+  total: number;
+}
+
 export interface StoreBanner {
   id: string;
   title: string;
@@ -451,6 +464,177 @@ export async function fetchNextStoreProducts(
         )
       : [],
   }));
+}
+
+
+/**
+ * Ask the dedicated Gemini worker to interpret a Shop search.
+ * If Gemini is unavailable, return ordinary keyword search terms.
+ */
+export async function interpretStorefrontSearch(
+  query: string,
+): Promise<StorefrontSearchInterpretation> {
+  const fallbackTerms = [
+    ...new Set(
+      query
+        .toLowerCase()
+        .replace(/[^a-z0-9\s'-]/g, " ")
+        .split(/\s+/)
+        .filter((term) => term.length >= 2),
+    ),
+  ].slice(0, 12);
+
+  const fallback: StorefrontSearchInterpretation = {
+    normalized_query: query.trim(),
+    search_terms: fallbackTerms,
+    corrected_query: null,
+    correction_confidence: 0,
+    status: "unavailable",
+  };
+
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      "flejexa-search-intelligence",
+      {
+        body: { query: query.trim() },
+      },
+    );
+
+    if (error || !data || typeof data !== "object") {
+      return fallback;
+    }
+
+    const result = data as Record<string, unknown>;
+
+    const normalizedQuery =
+      typeof result["normalized_query"] === "string" &&
+      result["normalized_query"].trim()
+        ? result["normalized_query"].trim()
+        : query.trim();
+
+    const searchTerms = Array.isArray(result["search_terms"])
+      ? [
+          ...new Set(
+            result["search_terms"]
+              .filter(
+                (term): term is string =>
+                  typeof term === "string" && term.trim().length >= 2,
+              )
+              .map((term) => term.trim().toLowerCase()),
+          ),
+        ].slice(0, 12)
+      : fallbackTerms;
+
+    const confidence =
+      typeof result["correction_confidence"] === "number"
+        ? Math.max(
+            0,
+            Math.min(1, result["correction_confidence"]),
+          )
+        : 0;
+
+    const correctedQuery =
+      confidence >= 0.85 &&
+      typeof result["corrected_query"] === "string" &&
+      result["corrected_query"].trim()
+        ? result["corrected_query"].trim()
+        : null;
+
+    return {
+      normalized_query: normalizedQuery,
+      search_terms: searchTerms.length ? searchTerms : fallbackTerms,
+      corrected_query: correctedQuery,
+      correction_confidence: confidence,
+      status:
+        result["status"] === "success" ? "success" : "unavailable",
+    };
+  } catch (error) {
+    console.warn("Shop search interpretation unavailable:", error);
+    return fallback;
+  }
+}
+
+/**
+ * Fetch one ranked page of real, eligible products from the
+ * dedicated storefront database search RPC.
+ */
+export async function fetchStorefrontSearchPage(
+  query: string,
+  searchTerms: string[],
+  categoryId: string | null,
+  offset = 0,
+  pageSize = 24,
+): Promise<StorefrontSearchPage> {
+  const safeOffset = Math.max(0, Math.floor(offset));
+  const safePageSize = Math.min(
+    100,
+    Math.max(1, Math.floor(pageSize)),
+  );
+
+  const { data, error } = await supabase.rpc(
+    "search_storefront_products",
+    {
+      p_query: query.trim(),
+      p_search_terms: searchTerms,
+      p_category_id: categoryId,
+      p_offset: safeOffset,
+      p_limit: safePageSize,
+    },
+  );
+
+  if (error) {
+    throw new Error(
+      `Unable to search the live storefront: ${error.message}`,
+    );
+  }
+
+  const rows = (data ?? []) as Array<{
+    product_id: string;
+    product_name: string;
+    product_slug: string;
+    product_description: string | null;
+    current_price: number;
+    compare_at_price: number | null;
+    discount_percent: number | null;
+    stock_quantity: number;
+    category_id: string;
+    brand: string | null;
+    sku: string | null;
+    image_url: string | null;
+    gallery: unknown;
+    merchandising_tags: string[] | null;
+    is_featured: boolean;
+    total_count: number;
+  }>;
+
+  const products: StoreProduct[] = rows.map((row) => ({
+    id: row.product_id,
+    name: row.product_name,
+    slug: row.product_slug,
+    price: Number(row.current_price),
+    compare_at_price: row.compare_at_price,
+    discount_pct: row.discount_percent,
+    stock: row.stock_quantity,
+    category_id: row.category_id,
+    description: row.product_description,
+    brand: row.brand,
+    sku: row.sku,
+    image_url: row.image_url,
+    is_featured: row.is_featured,
+    gallery: Array.isArray(row.gallery)
+      ? row.gallery.filter(
+          (url): url is string => typeof url === "string",
+        )
+      : null,
+    merchandising_tags: Array.isArray(row.merchandising_tags)
+      ? row.merchandising_tags
+      : [],
+  }));
+
+  return {
+    products,
+    total: rows.length ? Number(rows[0].total_count) : 0,
+  };
 }
 
 /**
