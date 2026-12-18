@@ -87,11 +87,18 @@ export function ProductShareMenu({
     }
 
     setCopyStatus(copied ? "success" : "error");
-
-if (copied) {
-  setIsOpen(false);
-}
   }
+
+  useEffect(() => {
+  if (copyStatus !== "success") return;
+
+  const timeout = window.setTimeout(() => {
+    setIsOpen(false);
+    setCopyStatus("idle");
+  }, 2000);
+
+  return () => window.clearTimeout(timeout);
+}, [copyStatus]);
 
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(
     productUrl,
@@ -156,20 +163,26 @@ if (copied) {
             type="button"
             role="menuitem"
             onClick={copyProductLink}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors hover:bg-secondary"
-          >
-            {copyStatus === "success" ? (
-              <Check className="h-5 w-5 text-green-600" />
-            ) : (
-              <Copy className="h-5 w-5" />
-            )}
-
+            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+  copyStatus === "success"
+    ? "bg-emerald-500/15 text-emerald-300"
+    : "text-white hover:bg-[#303B4A]"
+}`}
             <span>
               {copyStatus === "success"
                 ? "Copied!"
                 : "Copy Link"}
             </span>
           </button>
+
+                {copyStatus === "success" && (
+            <p
+              role="status"
+              className="px-3 pb-2 text-xs text-emerald-300"
+            >
+              Product link copied to your clipboard.
+            </p>
+          )}
 
           {copyStatus === "error" && (
             <p
