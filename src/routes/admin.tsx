@@ -11,7 +11,8 @@ import {
   Clock,
   ExternalLink,
   Eye,
-  Filter,
+    Filter,
+  FolderOpen,
   Headset,
   ImagePlus,
   Mail,
@@ -46,6 +47,7 @@ import { compressProductImage } from "@/lib/product-image";
 import {
   deleteProductDraft,
   getProductDraft,
+  getProductDrafts,
   saveProductDraft,
 } from "@/lib/product-draft-storage";
 import type {
@@ -355,6 +357,14 @@ const [showProductDraftPrompt, setShowProductDraftPrompt] =
 
 const [availableProductDraft, setAvailableProductDraft] =
   useState<ProductDraftRecord<ProductForm> | null>(null);
+  const [productDrafts, setProductDrafts] = useState<
+  ProductDraftRecord<ProductForm>[]
+>([]);
+
+const [showProductDrafts, setShowProductDrafts] = useState(false);
+
+const [loadingProductDrafts, setLoadingProductDrafts] =
+  useState(false);
   const [previewProduct, setPreviewProduct] = useState<Product | null>(null);
   const [previewImageIndex, setPreviewImageIndex] = useState(0);
   const [orderDetail, setOrderDetail] = useState<Order | null>(null);
@@ -484,6 +494,32 @@ const [availableProductDraft, setAvailableProductDraft] =
   }, []);
 
   useEffect(() => {
+  if (!isAdmin || !user?.id) return;
+
+  let active = true;
+
+  void getProductDrafts<ProductForm>(user.id)
+    .then((drafts) => {
+      if (active) {
+        setProductDrafts(drafts);
+      }
+    })
+    .catch((error) => {
+      if (active) {
+        setErrorMessage(
+          error instanceof Error
+            ? `Could not load saved product drafts: ${error.message}`
+            : "Could not load saved product drafts.",
+        );
+      }
+    });
+
+  return () => {
+    active = false;
+  };
+}, [isAdmin, user?.id]);
+
+  useEffect(() => {
     if (isAdmin) void loadModuleData(activeTab);
   }, [isAdmin, activeTab, loadModuleData]);
 
@@ -579,7 +615,7 @@ const [availableProductDraft, setAvailableProductDraft] =
   clearImageUploadTracker();
   }
 
-  async function openNewProductForm() {
+  async function openNewProductForm() {setShowProductDrafts(false);
   if (!editingId && availableProductDraft) {
     setShowProductForm(true);
     setShowProductDraftPrompt(true);
@@ -703,6 +739,223 @@ async function discardProductDraft() {
     );
   }
 }
+
+  
+async function refreshProductDrafts() {
+  if (!user?.id) return;
+
+  setLoadingProductDrafts(true);
+
+  try {
+    const drafts = await getProductDrafts<ProductForm>(user.id);
+    setProductDrafts(drafts);
+  } catch (error) {
+    setErrorMessage(
+      error instanceof Error
+        ? `Could not refresh product drafts: ${error.message}`
+        : "Could not refresh product drafts.",
+    );
+  } finally {
+    setLoadingProductDrafts(false);
+  }
+}
+
+async function parkActiveProductDraft(): Promise<boolean> {
+  if (!user?.id) return false;
+
+  const activeKey = `${user.id}:new-product`;
+
+  try {
+    const draft =
+      availableProductDraft ??
+      await getProductDraft<ProductForm>(activeKey);
+
+    if (!draft) return false;
+
+    const savedDraftKey =
+      `${user.id}:draft:${crypto.randomUUID()}`;
+
+    await saveProductDraft<ProductForm>({
+      ...draft,
+      key: savedDraftKey,
+      savedAt: new Date().toISOString(),
+    });
+
+    await deleteProductDraft(activeKey);
+
+    setAvailableProductDraft(null);
+    setShowProductDraftPrompt(false);
+
+    return true;
+  } catch (error) {
+    setErrorMessage(
+      error instanceof Error
+        ? `Could not move the product into Drafts: ${error.message}`
+        : "Could not move the product into Drafts.",
+    );
+
+    return false;
+  }
+}
+
+async function saveUnfinishedProductToDrafts() {
+  const saved = await parkActiveProductDraft();
+
+  if (!saved) {
+    setErrorMessage("No unfinished product was found to save.");
+    return;
+  }
+
+  setShowProductForm(false);
+  setShowProductDrafts(false);
+
+  await refreshProductDrafts();
+
+  setMessage("Your unfinished product has been saved to Drafts on this device.");
+  setErrorMessage("");
+}
+
+async function openSavedProductDrafts() {
+  if (!user?.id || editingId) return;
+
+  if (showProductForm && !showProductDraftPrompt) {
+    try {
+      await persistNewProductDraft();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? `Could not preserve your current product: ${error.message}`
+          : "Could not preserve your current product.",
+      );
+      return;
+    }
+  }
+
+  const parked = await parkActiveProductDraft();
+
+  setShowProductForm(false);
+  setShowProductDrafts(true);
+
+  await refreshProductDrafts();
+
+  if (parked) {
+    setMessage("Your unfinished product has been added to Drafts.");
+  }
+}
+
+async function resumeSavedProductDraft(
+  draft: ProductDraftRecord<ProductForm>,
+) {
+  if (!user?.id) return;
+
+  const activeKey = `${user.id}:new-product`;
+
+  const restoredImages: PendingProductImage[] =
+    draft.pendingImages.map((image) => ({
+      ...image,
+      previewUrl: URL.createObjectURL(image.blob),
+    }));
+
+  try {
+    const currentDraft =
+      await getProductDraft<ProductForm>(activeKey);
+
+    if (currentDraft) {
+      await saveProductDraft<ProductForm>({
+        ...currentDraft,
+        key: `${user.id}:draft:${crypto.randomUUID()}`,
+        savedAt: new Date().toISOString(),
+      });
+    }
+
+    await saveProductDraft<ProductForm>({
+      ...draft,
+      key: activeKey,
+      savedAt: new Date().toISOString(),
+    });
+
+    await deleteProductDraft(draft.key);
+  } catch (error) {
+    restoredImages.forEach((image) => {
+      URL.revokeObjectURL(image.previewUrl);
+    });
+
+    setErrorMessage(
+      error instanceof Error
+        ? `Could not resume this saved product: ${error.message}`
+        : "Could not resume this saved product.",
+    );
+
+    return;
+  }
+
+  setForm(draft.form);
+  setPendingProductImages(restoredImages);
+  setRemovedProductImagePaths([]);
+
+  setImageUploadStatuses(
+    restoredImages.map((image) => ({
+      id: image.id,
+      name: image.name,
+      stage: "compressed",
+      originalBytes: image.originalBytes,
+      compressedBytes: image.compressedBytes,
+    })),
+  );
+
+  setImageUploadSummary({
+    originalBytes: restoredImages.reduce(
+      (total, image) => total + image.originalBytes,
+      0,
+    ),
+    compressedBytes: restoredImages.reduce(
+      (total, image) => total + image.compressedBytes,
+      0,
+    ),
+  });
+
+  setImageUploadError(false);
+  setEditingId(null);
+  setAvailableProductDraft(null);
+  setShowProductDraftPrompt(false);
+  setCheckingProductDraft(false);
+  setShowProductDrafts(false);
+  setShowProductForm(true);
+
+  setMessage("Saved product draft opened. Your changes will continue to autosave.");
+  setErrorMessage("");
+
+  await refreshProductDrafts();
+}
+
+async function deleteSavedProductDraft(
+  draft: ProductDraftRecord<ProductForm>,
+) {
+  const name = draft.form.name.trim() || "Untitled product";
+
+  if (
+    !window.confirm(
+      `Permanently delete "${name}" from your saved product drafts?`,
+    )
+  ) {
+    return;
+  }
+
+  try {
+    await deleteProductDraft(draft.key);
+    await refreshProductDrafts();
+
+    setMessage(`"${name}" was removed from Drafts.`);
+    setErrorMessage("");
+  } catch (error) {
+    setErrorMessage(
+      error instanceof Error
+        ? `Could not delete this draft: ${error.message}`
+        : "Could not delete this draft.",
+    );
+  }
+}
+
 
 async function closeProductForm() {
   if (!editingId && !checkingProductDraft && !showProductDraftPrompt) {
@@ -1765,15 +2018,26 @@ async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
         </p>
       </div>
 
-      <button
-        className="btn btn-primary"
-        type="button"
-        onClick={() => void openNewProductForm()}
-disabled={checkingProductDraft}
-      >
-        <Plus className="mr-2 h-4 w-4" />
-        Add product
-      </button>
+      <div className="flex flex-wrap gap-2">
+  <button
+    className={buttonClass}
+    type="button"
+    onClick={() => void openSavedProductDrafts()}
+    disabled={Boolean(editingId) || loadingProductDrafts}
+  >
+    <FolderOpen className="mr-2 inline h-4 w-4" />
+    Drafts ({productDrafts.length})
+  </button>
+
+  <button
+    className="btn btn-primary"
+    type="button"
+    onClick={() => void openNewProductForm()}
+    disabled={checkingProductDraft}
+  >
+    <Plus className="mr-2 h-4 w-4" />
+    Add product
+  </button>
     </div>  
      {showProductForm && checkingProductDraft && (
   <div className={panelClass}>
@@ -1806,6 +2070,15 @@ disabled={checkingProductDraft}
         </button>
 
         <button
+  type="button"
+  className={buttonClass}
+  onClick={() => void saveUnfinishedProductToDrafts()}
+>
+  <FolderOpen className="mr-2 inline h-4 w-4" />
+  Save to Drafts
+</button>
+
+        <button
           type="button"
           className={buttonClass}
           onClick={() => void discardProductDraft()}
@@ -1815,6 +2088,84 @@ disabled={checkingProductDraft}
       </div>
     </section>
   )}
+
+      
+{showProductDrafts && (
+  <section className={`${panelClass} space-y-4`}>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h3 className="text-lg font-bold">Saved Product Drafts</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Your unfinished products saved on this device.
+        </p>
+      </div>
+
+      <button
+        type="button"
+        className={buttonClass}
+        onClick={() => setShowProductDrafts(false)}
+      >
+        Close
+      </button>
+    </div>
+
+    {loadingProductDrafts && (
+      <p className="text-sm text-muted-foreground">
+        Loading your saved drafts…
+      </p>
+    )}
+
+    {!loadingProductDrafts && productDrafts.length === 0 && (
+      <div className="rounded-xl border border-dashed border-border p-6 text-center">
+        <FolderOpen className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
+        <p className="font-semibold">No saved drafts yet.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Unfinished products you save will appear here.
+        </p>
+      </div>
+    )}
+
+    <div className="grid gap-3">
+      {productDrafts.map((draft) => (
+        <article
+          key={draft.key}
+          className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="min-w-0">
+            <h4 className="font-semibold">
+              {draft.form.name.trim() || "Untitled product"}
+            </h4>
+
+            <p className="mt-1 text-xs text-muted-foreground">
+              Saved {new Date(draft.savedAt).toLocaleString()}
+              {" · "}
+              {draft.pendingImages.length} pending image(s)
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void resumeSavedProductDraft(draft)}
+            >
+              Resume
+            </button>
+
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={() => void deleteSavedProductDraft(draft)}
+            >
+              <Trash2 className="mr-2 inline h-4 w-4" />
+              Delete
+            </button>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+)}
   
       {showProductForm &&
   !checkingProductDraft &&
