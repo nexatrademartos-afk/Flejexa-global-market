@@ -19,6 +19,7 @@ import {
   type StoreCategory,
   type StoreProduct,
   type StoreBanner,
+  type StorefrontSearchFilters,
 } from "@/lib/preview-data";
 type Search = {
   category?: string | undefined;
@@ -214,7 +215,14 @@ function Shop() {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchTerms, setSearchTerms] = useState<string[]>([]);
   const [searchCategoryId, setSearchCategoryId] = useState<string | null>(null);
-
+const [searchFilters, setSearchFilters] =
+  useState<StorefrontSearchFilters>({
+    min_price: null,
+    max_price: null,
+    audience_terms: [],
+    colour_terms: [],
+    size_terms: [],
+  });
   const isSearchMode = Boolean(q?.trim());
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const loadingMoreRef = useRef(false);
@@ -296,6 +304,13 @@ function Shop() {
       setSearchQuery("");
       setSearchTerms([]);
       setSearchCategoryId(null);
+      setSearchFilters({
+  min_price: null,
+  max_price: null,
+  audience_terms: [],
+  colour_terms: [],
+  size_terms: [],
+});
       return;
     }
 
@@ -317,21 +332,30 @@ function Shop() {
         if (!active) return;
 
         const normalizedQuery =
-          interpretation.normalized_query.trim() || term;
-
+  interpretation.normalized_query.trim();
         setSearchQuery(normalizedQuery);
         setSearchTerms(interpretation.search_terms);
         setSearchCategoryId(selectedCategoryId);
+        const filters: StorefrontSearchFilters = {
+  min_price: interpretation.min_price,
+  max_price: interpretation.max_price,
+  audience_terms: interpretation.audience_terms,
+  colour_terms: interpretation.colour_terms,
+  size_terms: interpretation.size_terms,
+};
+
+setSearchFilters(filters);
         setCorrectedQuery(interpretation.corrected_query);
 
         // The database, not Gemini, decides which products exist.
         const result = await fetchStorefrontSearchPage(
-          normalizedQuery,
-          interpretation.search_terms,
-          selectedCategoryId,
-          0,
-          24,
-        );
+  normalizedQuery,
+  interpretation.search_terms,
+  selectedCategoryId,
+  0,
+  24,
+  filters,
+);
 
         if (!active) return;
 
@@ -409,12 +433,13 @@ function Shop() {
     try {
       if (isSearchMode) {
         const result = await fetchStorefrontSearchPage(
-          searchQuery,
-          searchTerms,
-          searchCategoryId,
-          searchProducts.length,
-          24,
-        );
+  searchQuery,
+  searchTerms,
+  searchCategoryId,
+  searchProducts.length,
+  24,
+  searchFilters,
+);
 
         setSearchProducts((current) => [
           ...current,
@@ -462,6 +487,7 @@ function Shop() {
     searchCategoryId,
     searchProducts.length,
     products.length,
+    searchFilters,
   ]);
   
   // Automatically reveal products and fetch additional batches as the
