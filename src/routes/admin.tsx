@@ -40,6 +40,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { BRAND } from "@/lib/brand";
 import { AdminAiCopilot } from "@/components/admin/AdminAiCopilot";
+import { RoleApplicationCard, RoleApplicationDossier, applicationSearchText, type DossierState } from "@/components/admin/RoleApplicationDossier";
+import { dossierFor, loadRoleApplicationDossiers, type AdminApplicationDossier } from "@/lib/role-application-dossier";
 import { compressProductImage } from "@/lib/product-image";
 import {
   deleteProductDraft,
@@ -357,6 +359,9 @@ const [availableProductDraft, setAvailableProductDraft] =
   const [previewImageIndex, setPreviewImageIndex] = useState(0);
   const [orderDetail, setOrderDetail] = useState<Order | null>(null);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [applicationDossiers, setApplicationDossiers] = useState<AdminApplicationDossier[]>([]);
+  const [dossierState, setDossierState] = useState<DossierState>({ status: "loading" });
+  const [openApplicationId, setOpenApplicationId] = useState<string | null>(null);
   const [lowStockThreshold, setLowStockThreshold] = useState(5);
 
   const loadProducts = useCallback(async () => {
@@ -1480,11 +1485,28 @@ async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
     return matchesSearch && (statusFilter === "all" || order.status.toLowerCase() === statusFilter || order.payment_status.toLowerCase() === statusFilter);
   }), [orders, searchText, statusFilter]);
 
+  // Secure account records for the loaded applications. Isolated loader; never filled with substitute data.
+  useEffect(() => {
+    if (!isAdmin || !applications.length) return;
+    let cancelled = false;
+    setDossierState({ status: "loading" });
+    void loadRoleApplicationDossiers(applications.map((application) => application.id)).then((result) => {
+      if (cancelled) return;
+      if (result.status === "ok") { setApplicationDossiers(result.rows); setDossierState({ status: "ok" }); }
+      else { setApplicationDossiers([]); setDossierState(result); }
+    }).catch((error: unknown) => {
+      if (cancelled) return;
+      setApplicationDossiers([]);
+      setDossierState({ status: "error", message: error instanceof Error ? `Could not load applicant account records: ${error.message}` : "Could not load applicant account records." });
+    });
+    return () => { cancelled = true; };
+  }, [isAdmin, applications]);
+
   const filteredApplications = useMemo(() => applications.filter((application) => {
     const q = searchText.trim().toLowerCase();
-    const matchesSearch = !q || `${application.applicant_id} ${application.requested_role} ${application.status}`.toLowerCase().includes(q);
+    const matchesSearch = !q || `${application.applicant_id} ${applicationSearchText(application, dossierFor(application, applicationDossiers))}`.includes(q);
     return matchesSearch && (statusFilter === "all" || application.status.toLowerCase() === statusFilter);
-  }), [applications, searchText, statusFilter]);
+  }), [applications, applicationDossiers, searchText, statusFilter]);
 
   const filteredMessages = useMemo(() => messages.filter((item) => {
     const q = searchText.trim().toLowerCase();
@@ -1551,7 +1573,8 @@ async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
 
   function renderApplications(suppliersOnly = false) {
     const visible = filteredApplications.filter((application) => suppliersOnly ? application.requested_role === "partner" : true);
-    return <div className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">{suppliersOnly ? "Suppliers & partners" : "Staff & role approvals"}</h2><p className="mt-1 text-sm text-muted-foreground">Review role applications. Approval updates the application record; access still depends on role assignment.</p></div><span className="rounded-full bg-amber-500/10 px-3 py-1 text-sm text-amber-300">{pendingApplications} pending</span></div><div className="flex flex-wrap gap-2"><input value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search applicant ID or role" className="field flex-1" /><select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="field w-auto"><option value="all">All applications</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div><div className="space-y-3">{visible.map((application) => <article key={application.id} className={panelClass}><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{application.requested_role} application</p><p className="text-xs text-muted-foreground">Applicant {application.applicant_id} · {dateLabel(application.created_at)}</p></div><span className="rounded-full bg-muted px-3 py-1 text-xs">{application.status}</span></div><p className="mt-3 text-sm">{application.application_message || "No application note provided."}</p>{application.review_notes && <p className="mt-2 text-sm text-muted-foreground">Review note: {application.review_notes}</p>}{application.status.toLowerCase() === "pending" && <div className="mt-4 space-y-2"><textarea className="field w-full" rows={2} placeholder="Optional review note" value={reviewNotes[application.id] ?? ""} onChange={(e) => setReviewNotes((current) => ({ ...current, [application.id]: e.target.value }))} /><div className="flex gap-2"><button className="btn btn-primary" type="button" onClick={() => void reviewApplication(application, "approved")}><CheckCircle2 className="mr-2 h-4 w-4" />Approve application</button><button className={buttonClass} type="button" onClick={() => void reviewApplication(application, "rejected")}>Reject</button></div></div>}</article>)}{!visible.length && <div className={panelClass}>No applications found.</div>}</div></div>;
+    const openApplication = openApplicationId ? applications.find((application) => application.id === openApplicationId) ?? null : null;
+    return <div className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">{suppliersOnly ? "Suppliers & partners" : "Staff & role approvals"}</h2><p className="mt-1 text-sm text-muted-foreground">Review role applications. Approval updates the application record; access still depends on role assignment.</p></div><span className="rounded-full bg-amber-500/10 px-3 py-1 text-sm text-amber-300">{pendingApplications} pending</span></div><div className="flex flex-wrap gap-2"><input value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search name, FJX ID, role or reference" className="field flex-1" /><select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="field w-auto"><option value="all">All applications</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>{dossierState.status !== "ok" && dossierState.status !== "loading" && applications.length > 0 && <p className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{dossierState.message}</p>}<div className="grid gap-3 lg:grid-cols-2">{visible.map((application) => <RoleApplicationCard key={application.id} application={application} dossier={dossierFor(application, applicationDossiers)} dossierState={dossierState} onOpen={() => setOpenApplicationId(application.id)} />)}{!visible.length && <div className={`${panelClass} lg:col-span-2`}>No applications found.</div>}</div>{openApplication && <RoleApplicationDossier application={openApplication} dossier={dossierFor(openApplication, applicationDossiers)} dossierState={dossierState} currentUserId={user?.id ?? null} reviewNote={reviewNotes[openApplication.id] ?? ""} onReviewNoteChange={(value) => setReviewNotes((current) => ({ ...current, [openApplication.id]: value }))} onReview={(status) => void reviewApplication(openApplication, status)} onClose={() => setOpenApplicationId(null)} />}</div>;
   }
 
   function renderMarketing() {
