@@ -38,13 +38,22 @@ export interface StoreProduct {
   merchandising_tags?: string[] | null;
 }
 
-export interface StorefrontSearchInterpretation {
+export interface StorefrontSearchFilters {
+  min_price: number | null;
+  max_price: number | null;
+  audience_terms: string[];
+  colour_terms: string[];
+  size_terms: string[];
+}
+
+export interface StorefrontSearchInterpretation
+  extends StorefrontSearchFilters {
   normalized_query: string;
   search_terms: string[];
   corrected_query: string | null;
   correction_confidence: number;
   status: "success" | "unavailable";
-}
+  }
 
 export interface StorefrontSearchPage {
   products: StoreProduct[];
@@ -474,19 +483,116 @@ export async function fetchNextStoreProducts(
 export async function interpretStorefrontSearch(
   query: string,
 ): Promise<StorefrontSearchInterpretation> {
+  const original = query.trim();
+  const words = original
+    .toLowerCase()
+    .replace(/[^a-z0-9\s.]/g, " ")
+    .split(/\s+/);
+
+  const ignoredTerms = [
+    "under", "below", "less", "than", "over", "above", "more",
+    "between", "and", "for", "with", "around", "rand", "rands",
+    "zar", "price", "cheap", "affordable", "men", "mens", "male",
+    "women", "womens", "woman", "ladies", "female", "black",
+    "white", "blue", "red", "green", "yellow", "pink", "brown",
+    "grey", "gray", "small", "medium", "large", "extra", "xl",
+    "xxl", "xs", "size",
+  ];
+
   const fallbackTerms = [
     ...new Set(
-      query
-        .toLowerCase()
-        .replace(/[^a-z0-9\s'-]/g, " ")
-        .split(/\s+/)
-        .filter((term) => term.length >= 2),
+      words.filter(
+        (term) => term.length >= 2 && !ignoredTerms.includes(term),
+      ),
     ),
   ].slice(0, 12);
 
+  const parsePrice = (value: string) =>
+    Number(value.replace(/,/g, ""));
+
+  const betweenMatch = original.match(
+    /between\s*r?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:and|to|-)\s*r?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
+  );
+
+  const maxMatch = original.match(
+    /(?:under|below|less than|up to|max(?:imum)?|at most)\s*r?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
+  );
+
+  const minMatch = original.match(
+    /(?:over|above|more than|at least)\s*r?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
+  );
+
+  const aroundMatch = original.match(
+    /around\s*r?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
+  );
+
+  let minPrice = betweenMatch
+    ? parsePrice(betweenMatch[1])
+    : minMatch
+      ? parsePrice(minMatch[1])
+      : null;
+
+  let maxPrice = betweenMatch
+    ? parsePrice(betweenMatch[2])
+    : maxMatch
+      ? parsePrice(maxMatch[1])
+      : null;
+
+  if (aroundMatch) {
+    const amount = parsePrice(aroundMatch[1]);
+    minPrice = Math.max(0, amount * 0.9);
+    maxPrice = amount * 1.1;
+  }
+
+  if (
+    minPrice !== null &&
+    maxPrice !== null &&
+    minPrice > maxPrice
+  ) {
+    minPrice = null;
+    maxPrice = null;
+  }
+
+  const audienceTerms = /\b(men|mens|men's|male)\b/i.test(original)
+    ? ["men", "mens", "male"]
+    : /\b(women|womens|women's|woman|ladies|female)\b/i.test(original)
+      ? ["women", "womens", "woman", "ladies", "female", "weman"]
+      : [];
+
+  const colourTerms = [
+    "black", "white", "blue", "red", "green", "yellow",
+    "pink", "brown", "grey", "gray", "purple", "orange",
+  ].filter((colour) =>
+    new RegExp(`\\b${colour}\\b`, "i").test(original),
+  );
+
+  const sizeMap: Record<string, string[]> = {
+    small: ["small", "s"],
+    medium: ["medium", "m"],
+    large: ["large", "l"],
+    "extra large": ["extra large", "xl", "x-large"],
+    xl: ["xl", "extra large"],
+    xxl: ["xxl", "2xl"],
+    xs: ["xs", "extra small"],
+  };
+
+  const sizeTerms = Object.entries(sizeMap)
+    .filter(([label]) =>
+      new RegExp(
+        `\\b${label.replace(" ", "\\s+")}\\b`,
+        "i",
+      ).test(original),
+    )
+    .flatMap(([, values]) => values);
+
   const fallback: StorefrontSearchInterpretation = {
-    normalized_query: query.trim(),
+    normalized_query: fallbackTerms.join(" "),
     search_terms: fallbackTerms,
+    min_price: minPrice,
+    max_price: maxPrice,
+    audience_terms: audienceTerms,
+    colour_terms: colourTerms,
+    size_terms: [...new Set(sizeTerms)],
     corrected_query: null,
     correction_confidence: 0,
     status: "unavailable",
@@ -496,7 +602,7 @@ export async function interpretStorefrontSearch(
     const { data, error } = await supabase.functions.invoke(
       "flejexa-search-intelligence",
       {
-        body: { query: query.trim() },
+        body: { query: original },
       },
     );
 
@@ -506,24 +612,23 @@ export async function interpretStorefrontSearch(
 
     const result = data as Record<string, unknown>;
 
-    const normalizedQuery =
-      typeof result["normalized_query"] === "string" &&
-      result["normalized_query"].trim()
-        ? result["normalized_query"].trim()
-        : query.trim();
-
-    const searchTerms = Array.isArray(result["search_terms"])
-      ? [
-          ...new Set(
-            result["search_terms"]
-              .filter(
-                (term): term is string =>
-                  typeof term === "string" && term.trim().length >= 2,
-              )
-              .map((term) => term.trim().toLowerCase()),
-          ),
-        ].slice(0, 12)
-      : fallbackTerms;
+    const cleanTerms = (
+      value: unknown,
+      fallbackValue: string[],
+    ): string[] =>
+      Array.isArray(value)
+        ? [
+            ...new Set(
+              value
+                .filter(
+                  (term): term is string =>
+                    typeof term === "string" &&
+                    term.trim().length >= 2,
+                )
+                .map((term) => term.trim().toLowerCase()),
+            ),
+          ].slice(0, 12)
+        : fallbackValue;
 
     const confidence =
       typeof result["correction_confidence"] === "number"
@@ -540,16 +645,60 @@ export async function interpretStorefrontSearch(
         ? result["corrected_query"].trim()
         : null;
 
+    const validPrice = (value: unknown): number | null =>
+      typeof value === "number" &&
+      Number.isFinite(value) &&
+      value >= 0 &&
+      value <= 10000000
+        ? value
+        : null;
+
+    const aiMin = validPrice(result["min_price"]);
+    const aiMax = validPrice(result["max_price"]);
+
     return {
-      normalized_query: normalizedQuery,
-      search_terms: searchTerms.length ? searchTerms : fallbackTerms,
+      normalized_query:
+        typeof result["normalized_query"] === "string"
+          ? result["normalized_query"].trim()
+          : fallback.normalized_query,
+
+      search_terms: cleanTerms(
+        result["search_terms"],
+        fallback.search_terms,
+      ),
+
+      audience_terms: cleanTerms(
+        result["audience_terms"],
+        fallback.audience_terms,
+      ),
+
+      colour_terms: cleanTerms(
+        result["colour_terms"],
+        fallback.colour_terms,
+      ),
+
+      size_terms: cleanTerms(
+        result["size_terms"],
+        fallback.size_terms,
+      ),
+
+      min_price: aiMin ?? fallback.min_price,
+      max_price: aiMax ?? fallback.max_price,
+
       corrected_query: correctedQuery,
       correction_confidence: confidence,
+
       status:
-        result["status"] === "success" ? "success" : "unavailable",
+        result["status"] === "success"
+          ? "success"
+          : "unavailable",
     };
   } catch (error) {
-    console.warn("Shop search interpretation unavailable:", error);
+    console.warn(
+      "Shop search interpretation unavailable:",
+      error,
+    );
+
     return fallback;
   }
 }
@@ -564,6 +713,7 @@ export async function fetchStorefrontSearchPage(
   categoryId: string | null,
   offset = 0,
   pageSize = 24,
+    filters: Partial<StorefrontSearchFilters> = {},
 ): Promise<StorefrontSearchPage> {
   const safeOffset = Math.max(0, Math.floor(offset));
   const safePageSize = Math.min(
@@ -579,6 +729,11 @@ export async function fetchStorefrontSearchPage(
       p_category_id: categoryId,
       p_offset: safeOffset,
       p_limit: safePageSize,
+      p_min_price: filters.min_price ?? null,
+      p_max_price: filters.max_price ?? null,
+      p_audience_terms: filters.audience_terms ?? [],
+      p_colour_terms: filters.colour_terms ?? [],
+      p_size_terms: filters.size_terms ?? [],
     },
   );
 
