@@ -191,7 +191,8 @@ async function fetchLiveStoreCatalogue(): Promise<StoreCatalogue> {
       .gt("price", 0)
       .gt("stock", 0)
       .order("created_at", { ascending: false })
-      .limit(500),
+.order("id", { ascending: true })
+.limit(500),
 
     supabase
       .from("categories")
@@ -404,6 +405,52 @@ export async function fetchStoreCatalogue(): Promise<StoreCatalogue> {
     savedAt: saved.savedAt,
     isOfflineSnapshot: true,
   };
+}
+
+
+/**
+ * Fetch the next batch of eligible public storefront products.
+ * Uses the same eligibility rules and stable ordering as the initial catalogue.
+ */
+export async function fetchNextStoreProducts(
+  offset: number,
+  pageSize = 100,
+): Promise<StoreProduct[]> {
+  const safeOffset = Math.max(0, Math.floor(offset));
+  const safePageSize = Math.min(
+    100,
+    Math.max(1, Math.floor(pageSize)),
+  );
+
+  const { data, error } = await supabase
+    .from("products")
+    .select(
+      "id,name,slug,price,compare_at_price,discount_pct,image_url,gallery,description,category_id,is_featured,stock,brand,sku,created_at,updated_at,merchandising_tags",
+    )
+    .eq("is_active", true)
+    .gt("price", 0)
+    .gt("stock", 0)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: true })
+    .range(safeOffset, safeOffset + safePageSize - 1);
+
+  if (error) {
+    throw new Error(`Unable to load more products: ${error.message}`);
+  }
+
+  return ((data ?? []) as Array<Record<string, unknown>>).map((item) => ({
+    ...(item as unknown as StoreProduct),
+    gallery: Array.isArray(item["gallery"])
+      ? (item["gallery"] as unknown[]).filter(
+          (url): url is string => typeof url === "string",
+        )
+      : null,
+    merchandising_tags: Array.isArray(item["merchandising_tags"])
+      ? (item["merchandising_tags"] as unknown[]).filter(
+          (tag): tag is string => typeof tag === "string",
+        )
+      : [],
+  }));
 }
 
 /**
