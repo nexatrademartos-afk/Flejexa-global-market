@@ -122,7 +122,7 @@ export function ProductShareMenu({
         <div
           role="menu"
           aria-label="Share product"
-          className="absolute right-0 top-full z-50 mt-2 w-44 overflow-hidden rounded-xl border border-border bg-background p-1.5 shadow-xl"
+          className="absolute right-0 top-full z-50 mt-2 w-44 overflow-hidden rounded-xl border border-[#3B4655] bg-[#202936] p-1.5 text-white shadow-xl"
         >
           <a
             href={whatsappUrl}
@@ -130,7 +130,7 @@ export function ProductShareMenu({
             rel="noopener noreferrer"
             role="menuitem"
             onClick={() => setIsOpen(false)}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary"
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#303B4A]"
           >
             <WhatsAppIcon className="h-5 w-5 text-[#25D366]" />
             <span>WhatsApp</span>
@@ -142,7 +142,7 @@ export function ProductShareMenu({
             rel="noopener noreferrer"
             role="menuitem"
             onClick={() => setIsOpen(false)}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary"
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-white transition-colors hover:bg-[#303B4A]"
           >
             <Facebook className="h-5 w-5 text-[#1877F2]" />
             <span>Facebook</span>
