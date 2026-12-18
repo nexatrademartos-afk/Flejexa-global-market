@@ -251,7 +251,24 @@ describe("application card and dossier", () => {
     expect(identity && within(identity).getByText(/not connected yet/)).toBeTruthy();
     expect(document.body.textContent).not.toContain("@");
   });
-  it("hides decision controls once an application is decided", () => {
+  it("hides decision controls once an application is decided", async () => {
+    rpcMock.mockResolvedValue({
+      data: [
+        {
+          event_id: "e-1",
+          application_id: "11111111-2222-3333-4444-555555555555",
+          event_type: "approved",
+          event_at: "2026-12-02T09:00:00Z",
+          actor_user_id: "rev-1",
+          actor_name: null,
+          actor_email: null,
+          decision: "approved",
+          review_notes: "Looks good",
+          event_source: "audit_log",
+        },
+      ],
+      error: null,
+    });
     render(
       <RoleApplicationDossier
         application={application({
@@ -270,7 +287,7 @@ describe("application card and dossier", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: /Approve application/ })).toBeNull();
-    expect(screen.getByText("You")).toBeTruthy();
+    expect(await screen.findByText("You")).toBeTruthy();
     expect(screen.getByText("Looks good")).toBeTruthy();
   });
 });
