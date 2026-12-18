@@ -1,18 +1,23 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { cleanProductLine } from "@/lib/product-text";
 import { BRAND, brandPageTitle } from "@/lib/brand";
-import { useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ProductCard } from "@/components/ProductCard";
 import { ShopShowcase } from "@/components/ShopShowcase";
 import { EmptyState, SkeletonGrid } from "@/components/states";
 import {
   fetchStoreCatalogue,
-  paginate,
+  fetchNextStoreProducts,
   type StoreCategory,
   type StoreProduct,
   type StoreBanner,
 } from "@/lib/preview-data";
-
 type Search = {
   category?: string | undefined;
   q?: string | undefined;
@@ -61,20 +66,12 @@ export const Route = createFileRoute("/shop")({
   },
 
   head: ({ match, loaderData }) => {
-    const search = (match?.search ?? {}) as Search;
-    const page = search.page ?? 1;
+        const search = (match?.search ?? {}) as Search;
     const isSearchResult = Boolean(search.q?.trim());
 
-    // Page 1 (with or without ?page=1) and category/tracking variants all
-    // share the /shop canonical. Deeper catalogue pages keep their own
-    // canonical so Google can still reach the products listed there.
-    const catalogueSize = loaderData?.catalogue?.products.length ?? 0;
-    const lastPage = Math.max(1, Math.ceil(catalogueSize / 8));
-
-    const canonicalUrl =
-      page > 1 && page <= lastPage && !search.category && !isSearchResult
-        ? absoluteUrl(`${SHOP_PATH}?page=${page}`)
-        : absoluteUrl(SHOP_PATH);
+    // The shop is now one continuous catalogue.
+    // All legacy page URLs use the same shop canonical URL.
+    const canonicalUrl = absoluteUrl(SHOP_PATH);
 
     const shareImageUrl = absoluteUrl("/og-image.png");
 
@@ -172,24 +169,45 @@ export const Route = createFileRoute("/shop")({
 });
 
 function Shop() {
-  const { category, q, page: pageParam } = Route.useSearch();
-  const page = pageParam ?? 1;
+  const { category, q } = Route.useSearch();
   const { catalogue: initialCatalogue } = Route.useLoaderData();
 
   const [products, setProducts] = useState<StoreProduct[]>(
     initialCatalogue?.products ?? [],
   );
+
   const [categories, setCategories] = useState<StoreCategory[]>(
     initialCatalogue?.categories ?? [],
   );
+
   const [banners, setBanners] = useState<StoreBanner[]>(
     initialCatalogue?.banners ?? [],
   );
+
   const [loading, setLoading] = useState(!initialCatalogue);
   const [loadError, setLoadError] = useState(false);
 
+  const [isOfflineSnapshot, setIsOfflineSnapshot] = useState(
+    Boolean(initialCatalogue?.isOfflineSnapshot),
+  );
+
+  const [hasMore, setHasMore] = useState(
+    Boolean(
+      initialCatalogue &&
+        !initialCatalogue.isOfflineSnapshot &&
+        initialCatalogue.products.length >= 500,
+    ),
+  );
+
+  const [visibleCount, setVisibleCount] = useState(8);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreProductsError, setMoreProductsError] = useState(false);
+
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const loadingMoreRef = useRef(false);
+
+  // Load the initial catalogue when the server did not provide one.
   useEffect(() => {
-    // Server already supplied the catalogue: skip the duplicate fetch.
     if (initialCatalogue) return;
 
     let active = true;
@@ -206,6 +224,13 @@ function Shop() {
         setProducts(catalogue.products);
         setCategories(catalogue.categories);
         setBanners(catalogue.banners);
+
+        setIsOfflineSnapshot(Boolean(catalogue.isOfflineSnapshot));
+
+        setHasMore(
+          !catalogue.isOfflineSnapshot &&
+            catalogue.products.length >= 500,
+        );
       } catch (error) {
         console.error("Unable to load the live shop catalogue:", error);
 
@@ -214,6 +239,7 @@ function Shop() {
           setProducts([]);
           setCategories([]);
           setBanners([]);
+          setHasMore(false);
         }
       } finally {
         if (active) {
@@ -229,6 +255,7 @@ function Shop() {
     };
   }, [initialCatalogue]);
 
+  // Apply the existing category and search rules to every loaded product.
   const filteredProducts = useMemo(() => {
     const term = (q ?? "").trim().toLowerCase();
 
@@ -253,18 +280,133 @@ function Shop() {
     });
   }, [products, categories, category, q]);
 
-  const paginated = useMemo(
-    () => paginate(filteredProducts, page, 8),
-    [filteredProducts, page],
-  );
+  // Fetch the next 100 products when the currently loaded catalogue
+  // reaches its end.
+  const loadNextBatch = useCallback(async () => {
+    if (
+      loadingMoreRef.current ||
+      !hasMore ||
+      isOfflineSnapshot
+    ) {
+      return;
+    }
 
-  const totalPages = paginated.total;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setMoreProductsError(false);
+
+    try {
+      const batch = await fetchNextStoreProducts(products.length, 100);
+
+      setProducts((current) => {
+        const existingIds = new Set(
+          current.map((product) => product.id),
+        );
+
+        const newProducts = batch.filter(
+          (product) => !existingIds.has(product.id),
+        );
+
+        return [...current, ...newProducts];
+      });
+
+      // A short batch means the database has no further products.
+      setHasMore(batch.length === 100);
+    } catch (error) {
+      console.error("Unable to load more shop products:", error);
+      setMoreProductsError(true);
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [products.length, hasMore, isOfflineSnapshot]);
+
+  // Reset the visible product count when the customer changes filters.
+  useEffect(() => {
+    setVisibleCount(8);
+  }, [category, q]);
+
+  // If the current batch contains no matches, keep searching subsequent
+  // batches before displaying the final empty state.
+  useEffect(() => {
+    if (
+      !loading &&
+      !loadError &&
+      filteredProducts.length === 0 &&
+      hasMore &&
+      !loadingMore &&
+      !moreProductsError
+    ) {
+      void loadNextBatch();
+    }
+  }, [
+    loading,
+    loadError,
+    filteredProducts.length,
+    hasMore,
+    loadingMore,
+    moreProductsError,
+    loadNextBatch,
+  ]);
+
+  // Automatically reveal products and fetch additional batches as the
+  // customer approaches the bottom of the catalogue.
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+
+    if (!sentinel || loading || loadError) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) {
+          return;
+        }
+
+        if (visibleCount < filteredProducts.length) {
+          setVisibleCount((current) =>
+            Math.min(current + 8, filteredProducts.length),
+          );
+
+          return;
+        }
+
+        if (hasMore && !loadingMore && !moreProductsError) {
+          void loadNextBatch();
+        }
+      },
+      {
+        rootMargin: "600px 0px",
+      },
+    );
+
+    observer.observe(sentinel);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [
+    loading,
+    loadError,
+    visibleCount,
+    filteredProducts.length,
+    hasMore,
+    loadingMore,
+    moreProductsError,
+    loadNextBatch,
+  ]);
+
+  const visibleProducts = filteredProducts.slice(0, visibleCount);
+
+  const reachedEnd =
+    !hasMore &&
+    visibleCount >= filteredProducts.length;
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl space-y-5 px-4 py-6 sm:py-8">
-      {/* Page heading for search engines and screen readers; no visual change. */}
+      {/* Page heading for search engines and screen readers. */}
       <h1 className="sr-only">Shop — {BRAND.name}</h1>
-      {/* Single category browsing row — keep above promotional banners */}
+
+      {/* Category browsing row. */}
       <section
         id="catalogue"
         aria-label="Product categories"
@@ -273,7 +415,7 @@ function Shop() {
         <div className="flex gap-2 overflow-x-auto px-4 pb-2">
           <Link
             to="/shop"
-            search={{ page: 1, q }}
+            search={{ q }}
             className={`btn shrink-0 ${
               !category ? "btn-gold" : "btn-outline"
             }`}
@@ -294,7 +436,6 @@ function Shop() {
                 search={{
                   category: item.slug,
                   q,
-                  page: 1,
                 }}
                 className={`btn shrink-0 ${
                   selected ? "btn-gold" : "btn-outline"
@@ -318,12 +459,13 @@ function Shop() {
         />
       )}
 
-      {/* Main product catalogue */}
+      {/* Main continuous product catalogue. */}
       {loading ? (
         <section aria-live="polite" className="space-y-3">
           <p className="text-sm text-muted-foreground">
             Loading available products...
           </p>
+
           <SkeletonGrid count={8} />
         </section>
       ) : loadError ? (
@@ -331,11 +473,15 @@ function Shop() {
           role="alert"
           className="rounded-xl border border-red-500/40 bg-red-950/20 p-5"
         >
-          <h2 className="font-semibold">The shop could not load</h2>
+          <h2 className="font-semibold">
+            The shop could not load
+          </h2>
+
           <p className="mt-2 text-sm text-muted-foreground">
             We couldn't retrieve the live catalogue. Your account and
             marketplace data have not been changed by this page.
           </p>
+
           <button
             type="button"
             onClick={() => window.location.reload()}
@@ -344,14 +490,14 @@ function Shop() {
             Try again
           </button>
         </div>
-      ) : filteredProducts.length === 0 ? (
+      ) : filteredProducts.length === 0 && !hasMore ? (
         <EmptyState
           title="No products found"
           body="Try another search term or choose a different category."
           action={
             <Link
               to="/shop"
-              search={{ page: 1 }}
+              search={{}}
               className="btn btn-outline"
             >
               Clear filters
@@ -362,14 +508,14 @@ function Shop() {
         <>
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
-              {filteredProducts.length}{" "}
-              {filteredProducts.length === 1 ? "product" : "products"} found
+              Showing {filteredProducts.length} matching{" "}
+              {filteredProducts.length === 1 ? "product" : "products"}
             </p>
 
             {category && (
               <Link
                 to="/shop"
-                search={{ q, page: 1 }}
+                search={{ q }}
                 className="text-sm text-gold hover:underline"
               >
                 Clear category
@@ -377,56 +523,79 @@ function Shop() {
             )}
           </div>
 
-          <section
-            aria-label="Available products"
-            className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4"
-          >
-            {paginated.items.map((product) => {
-              const productCategory = categories.find(
-                (item) => item.id === product.category_id,
-              );
-
-              return (
-                <ProductCard
-                  key={product.id}
-                  p={product}
-                  categoryName={productCategory?.name}
-                />
-              );
-            })}
-          </section>
-
-          {totalPages > 1 && (
-            <nav
-              aria-label="Product pagination"
-              className="flex items-center justify-center gap-3 pt-3"
+          {visibleProducts.length > 0 ? (
+            <section
+              aria-label="Available products"
+              className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4"
             >
-              <Link
-                to="/shop"
-                search={{ category, q, page: Math.max(1, page - 1) }}
-                disabled={page <= 1}
+              {visibleProducts.map((product) => {
+                const productCategory = categories.find(
+                  (item) => item.id === product.category_id,
+                );
+
+                return (
+                  <ProductCard
+                    key={product.id}
+                    p={product}
+                    categoryName={productCategory?.name}
+                  />
+                );
+              })}
+            </section>
+          ) : hasMore ? (
+            <p
+              className="py-8 text-center text-sm text-muted-foreground"
+              aria-live="polite"
+            >
+              Looking for matching products...
+            </p>
+          ) : null}
+
+          {/* Automatic loading trigger. */}
+          <div
+            ref={sentinelRef}
+            aria-hidden="true"
+            className="h-2 w-full"
+          />
+
+          {loadingMore && (
+            <p
+              className="py-4 text-center text-sm text-muted-foreground"
+              aria-live="polite"
+            >
+              Loading more products...
+            </p>
+          )}
+
+          {moreProductsError && (
+            <div
+              role="alert"
+              className="space-y-3 py-4 text-center"
+            >
+              <p className="text-sm text-muted-foreground">
+                We couldn't load more products. Your existing
+                catalogue is still available.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => void loadNextBatch()}
                 className="btn btn-outline"
               >
-                Previous
-              </Link>
+                Try loading again
+              </button>
+            </div>
+          )}
 
-              <span className="text-sm text-muted-foreground">
-                Page {paginated.page} of {totalPages}
-              </span>
-
-              <Link
-                to="/shop"
-                search={{
-                  category,
-                  q,
-                  page: Math.min(totalPages, page + 1),
-                }}
-                disabled={page >= totalPages}
-                className="btn btn-outline"
-              >
-                Next
-              </Link>
-            </nav>
+          {reachedEnd && (
+            <p
+              className="py-6 text-center text-sm text-muted-foreground"
+              aria-live="polite"
+            >
+              {isOfflineSnapshot
+                ? "You've reached the end of products saved for offline browsing."
+                : "You've reached the end of available products."}
+            </p>
           )}
         </>
       )}
