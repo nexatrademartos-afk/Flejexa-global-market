@@ -9,8 +9,15 @@ import {
   ShieldCheck,
   UserRound,
   Wallet,
+  Clock,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  loadReviewTimeline,
+  reviewEventKind,
+  reviewEventSourceLabel,
+  type RoleApplicationReviewEvent,
+} from "@/lib/role-application-review-timeline";
 import type { Json } from "@/integrations/supabase/types";
 
 type PersonProfileRow = {
@@ -61,12 +68,123 @@ function roleLabel(value: string): string {
     .join(" ");
 }
 
+
+function ApplicationReviewHistory({
+  applicationId,
+}: {
+  applicationId: string;
+}) {
+  const [events, setEvents] = useState<RoleApplicationReviewEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadHistory() {
+      setLoading(true);
+      setMessage("");
+
+      const result = await loadReviewTimeline(applicationId);
+
+      if (!active) return;
+
+      if (result.status === "ok") {
+        setEvents(result.events);
+      } else {
+        setEvents([]);
+        setMessage(result.message);
+      }
+
+      setLoading(false);
+    }
+
+    void loadHistory();
+
+    return () => {
+      active = false;
+    };
+  }, [applicationId]);
+
+  return (
+    <div className="mt-4 border-t border-border pt-3">
+      <h4 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+        <Clock className="h-4 w-4 text-gold" />
+        Application review timeline
+      </h4>
+
+      {loading && (
+        <p className="text-xs text-muted-foreground">
+          Loading secure review history…
+        </p>
+      )}
+
+      {!loading && message && (
+        <p className="text-xs text-amber-400">{message}</p>
+      )}
+
+      {!loading && !message && events.length === 0 && (
+        <p className="text-xs text-muted-foreground">
+          No review events have been recorded.
+        </p>
+      )}
+
+      {!loading && !message && events.length > 0 && (
+        <ol className="space-y-3 border-l border-border pl-4">
+          {events.map((event) => {
+            const kind = reviewEventKind(event);
+            const source = reviewEventSourceLabel(event);
+
+            return (
+              <li key={event.event_id} className="space-y-1">
+                <p className="text-sm font-medium">
+                  {kind === "submitted"
+                    ? "Application submitted"
+                    : kind === "approved"
+                      ? "Application approved"
+                      : kind === "rejected"
+                        ? "Application rejected"
+                        : event.event_type}
+                </p>
+
+                <p className="text-xs text-muted-foreground">
+                  {formatDate(event.event_at)}
+                </p>
+
+                {event.actor_name && (
+                  <p className="text-xs">
+                    Reviewer: {event.actor_name}
+                  </p>
+                )}
+
+                {event.review_notes && (
+                  <p className="whitespace-pre-wrap text-xs text-muted-foreground">
+                    {event.review_notes}
+                  </p>
+                )}
+
+                {source && (
+                  <p className="text-xs text-muted-foreground">
+                    {source}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 export function PersonProfile({
   userId,
   onBack,
+  backLabel = "Back to All People",
 }: {
   userId: string;
   onBack: () => void;
+  backLabel?: string;
 }) {
   const [profile, setProfile] = useState<PersonProfileRow | null>(null);
   const [loading, setLoading] = useState(true);
@@ -168,7 +286,7 @@ export function PersonProfile({
           onClick={onBack}
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to All People
+          {backLabel}
         </button>
       </div>
 
@@ -298,6 +416,7 @@ export function PersonProfile({
                 {applications.map((application, index) => {
                   const role = stringValue(application.requested_role);
                   const status = stringValue(application.status);
+                const applicationId = stringValue(application.application_id);
 
                   return (
                     <article
@@ -360,6 +479,9 @@ export function PersonProfile({
                 </dd>
               </div>
             </dl>
+            {applicationId && (
+  <ApplicationReviewHistory applicationId={applicationId} />
+)}
           </section>
 
           <p className="text-xs text-muted-foreground">
