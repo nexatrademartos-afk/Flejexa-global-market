@@ -59,7 +59,11 @@ function roleLabel(role: string): string {
     .join(" ");
 }
 
-export function AllPeopleDirectory() {
+export function AllPeopleDirectory({
+  onOpenPerson,
+}: {
+  onOpenPerson: (userId: string) => void;
+}) {
   const [people, setPeople] = useState<AllPeopleRow[]>([]);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -277,6 +281,13 @@ export function AllPeopleDirectory() {
                     Registered: {formatDate(person.account_created_at)}
                   </p>
                 </div>
+                                <button
+                  type="button"
+                  className="btn btn-outline mt-4 w-full"
+                  onClick={() => onOpenPerson(person.user_id)}
+                >
+                  Open Profile
+                </button>
               </article>
             ))}
 
