@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import {
   BadgePercent,
+  ImagePlus,
   BrainCircuit,
   Headset,
   Package,
@@ -155,6 +156,17 @@ const ADMIN_SERVICES = [
     keywords: "marketing promotions campaigns banners discounts offers",
     tab: "marketing",
   },
+  {
+  id: "banner-studio",
+  name: "Banner Management Studio",
+  description:
+    "Dedicated workspace for product promotions, campaign banners and custom artwork.",
+  icon: ImagePlus,
+  live: true,
+  keywords:
+    "banner studio creative promotions product banners campaign artwork design",
+  tab: "banner-studio",
+},
   {
     id: "support",
     name: "Support & Policies",
