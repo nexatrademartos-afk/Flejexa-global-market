@@ -986,6 +986,25 @@ profiles: {
           total_count: number
         }[]
       }
+
+      admin_get_person_profile: {
+        Args: {
+          p_user_id: string
+        }
+        Returns: {
+          user_id: string
+          fjx_id: string
+          full_name: string | null
+          account_email: string | null
+          email_verified: boolean
+          account_created_at: string
+          phone: string | null
+          wallet_number: string | null
+          wallet_status: string | null
+          role_memberships: Json
+          applications: Json
+        }[]
+      }
       
       register_my_wallet: {
   Args: Record<PropertyKey, never>
