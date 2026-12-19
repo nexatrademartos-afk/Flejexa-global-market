@@ -44,6 +44,7 @@ import { BRAND } from "@/lib/brand";
 import { AdminAiCopilot } from "@/components/admin/AdminAiCopilot";
 import { StaffDirectory } from "@/components/admin/StaffDirectory";
 import { AllPeopleDirectory } from "@/components/admin/AllPeopleDirectory";
+import { PersonProfile } from "@/components/admin/PersonProfile";
 import { RoleApplicationCard, RoleApplicationDossier, applicationSearchText, type DossierState } from "@/components/admin/RoleApplicationDossier";
 import { dossierFor, loadRoleApplicationDossiers, type AdminApplicationDossier } from "@/lib/role-application-dossier";
 import { compressProductImage } from "@/lib/product-image";
@@ -381,8 +382,10 @@ const [loadingProductDrafts, setLoadingProductDrafts] =
   const [dossierState, setDossierState] = useState<DossierState>({ status: "loading" });
   const [openApplicationId, setOpenApplicationId] = useState<string | null>(null);
     const [staffSection, setStaffSection] = useState<
-    "home" | "allPeople" | "directory" | "applications"
-  >("home");
+  "home" | "allPeople" | "personProfile" | "directory" | "applications"
+>("home");
+
+const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
     useEffect(() => {
     setStaffSection("home");
   }, [activeTab]);
@@ -1979,11 +1982,46 @@ function renderApplications(suppliersOnly = false) {
           </button>
         </div>
 
-        <AllPeopleDirectory />
+        <AllPeopleDirectory
+  onOpenPerson={(userId) => {
+    setSelectedPersonId(userId);
+    setStaffSection("personProfile");
+  }}
+/>
       </div>
     );
   }
 
+    if (!suppliersOnly && staffSection === "personProfile") {
+    if (!selectedPersonId) {
+      return (
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            No person has been selected.
+          </p>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => setStaffSection("allPeople")}
+          >
+            <ChevronLeft className="mr-2 h-4 w-4" />
+            Back to All People
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <PersonProfile
+        userId={selectedPersonId}
+        onBack={() => {
+          setSelectedPersonId(null);
+          setStaffSection("allPeople");
+        }}
+      />
+    );
+    }
+  
   if (!suppliersOnly && staffSection === "directory") {
     return (
       <div className="space-y-5">
