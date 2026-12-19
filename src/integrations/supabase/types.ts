@@ -965,6 +965,28 @@ profiles: {
           show_banner: boolean
         }[]
       }
+      
+      admin_get_all_people: {
+        Args: {
+          p_search?: string | null
+          p_role?: string | null
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: {
+          user_id: string
+          fjx_id: string
+          full_name: string | null
+          account_email: string | null
+          email_verified: boolean
+          account_created_at: string
+          wallet_number: string | null
+          wallet_status: string | null
+          assigned_roles: string[]
+          total_count: number
+        }[]
+      }
+      
       register_my_wallet: {
   Args: Record<PropertyKey, never>
   Returns: {
