@@ -386,6 +386,9 @@ const [loadingProductDrafts, setLoadingProductDrafts] =
 >("home");
 
 const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
+  const [profileReturnSection, setProfileReturnSection] = useState<
+  "allPeople" | "directory"
+>("allPeople");
     useEffect(() => {
     setStaffSection("home");
   }, [activeTab]);
@@ -1982,17 +1985,18 @@ function renderApplications(suppliersOnly = false) {
           </button>
         </div>
 
-        <AllPeopleDirectory
-  onOpenPerson={(userId) => {
-    setSelectedPersonId(userId);
-    setStaffSection("personProfile");
-  }}
-/>
+                <AllPeopleDirectory
+          onOpenPerson={(userId) => {
+            setSelectedPersonId(userId);
+            setProfileReturnSection("allPeople");
+            setStaffSection("personProfile");
+          }}
+        />
       </div>
     );
   }
 
-    if (!suppliersOnly && staffSection === "personProfile") {
+  if (!suppliersOnly && staffSection === "personProfile") {
     if (!selectedPersonId) {
       return (
         <div className="space-y-4">
@@ -2002,10 +2006,12 @@ function renderApplications(suppliersOnly = false) {
           <button
             type="button"
             className="btn btn-outline"
-            onClick={() => setStaffSection("allPeople")}
+            onClick={() => setStaffSection(profileReturnSection)}
           >
             <ChevronLeft className="mr-2 h-4 w-4" />
-            Back to All People
+            {profileReturnSection === "directory"
+              ? "Back to Staff & Roles"
+              : "Back to All People"}
           </button>
         </div>
       );
@@ -2014,16 +2020,50 @@ function renderApplications(suppliersOnly = false) {
     return (
       <PersonProfile
         userId={selectedPersonId}
+        backLabel={
+          profileReturnSection === "directory"
+            ? "Back to Staff & Roles"
+            : "Back to All People"
+        }
         onBack={() => {
           setSelectedPersonId(null);
-          setStaffSection("allPeople");
+          setStaffSection(profileReturnSection);
         }}
       />
     );
-    }
-  
+  }
+
   if (!suppliersOnly && staffSection === "directory") {
     return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+              People & Accounts
+            </p>
+            <h2 className="mt-1 text-xl font-bold">Staff & Roles</h2>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => setStaffSection("home")}
+          >
+            <ChevronLeft className="mr-2 inline h-4 w-4" />
+            Back to People & Accounts
+          </button>
+        </div>
+
+        <StaffDirectory
+          onOpenPerson={(userId) => {
+            setSelectedPersonId(userId);
+            setProfileReturnSection("directory");
+            setStaffSection("personProfile");
+          }}
+        />
+      </div>
+    );
+  }
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
