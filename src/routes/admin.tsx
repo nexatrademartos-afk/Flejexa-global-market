@@ -82,7 +82,12 @@ const TABS: { id: AdminTab; label: string; icon: any; note: string }[] = [
   { id: "catalogue", label: "Catalogue", icon: Tags, note: "Categories & tags" },
   { id: "orders", label: "Orders & Returns", icon: ShoppingBag, note: "Customer orders" },
   { id: "inventory", label: "Inventory", icon: Warehouse, note: "Stock & alerts" },
-  { id: "staff", label: "Staff & Approvals", icon: Users, note: "Role applications" },
+    {
+    id: "staff",
+    label: "People & Accounts",
+    icon: Users,
+    note: "People, identities & roles",
+  },
   { id: "suppliers", label: "Suppliers & Partners", icon: Truck, note: "Partner accounts" },
   { id: "marketing", label: "Marketing", icon: BadgePercent, note: "Banners & promos" },
   { id: "support", label: "Support & Care", icon: Headset, note: "Customer inbox" },
@@ -374,7 +379,12 @@ const [loadingProductDrafts, setLoadingProductDrafts] =
   const [applicationDossiers, setApplicationDossiers] = useState<AdminApplicationDossier[]>([]);
   const [dossierState, setDossierState] = useState<DossierState>({ status: "loading" });
   const [openApplicationId, setOpenApplicationId] = useState<string | null>(null);
-  const [staffSection, setStaffSection] = useState<"applications" | "directory">("applications");
+    const [staffSection, setStaffSection] = useState<
+    "home" | "directory" | "applications"
+  >("home");
+    useEffect(() => {
+    setStaffSection("home");
+  }, [activeTab]);
   const [lowStockThreshold, setLowStockThreshold] = useState(5);
 
   const loadProducts = useCallback(async () => {
@@ -1837,12 +1847,147 @@ function renderApplications(suppliersOnly = false) {
     ? applications.find((application) => application.id === openApplicationId) ?? null
     : null;
 
+  if (!suppliersOnly && staffSection === "home") {
+    const sectionCardClass =
+      "group flex min-h-44 flex-col items-start justify-between rounded-2xl border border-border bg-card p-5 text-left transition hover:border-gold/70 hover:shadow-[0_4px_20px_rgba(212,175,55,0.08)]";
+
+    return (
+      <div className="space-y-6">
+        <header className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+              Administration
+            </p>
+            <h2 className="mt-1 text-2xl font-bold">
+              People & Accounts
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+              A central place to find people, view their assigned roles,
+              and review applications across FleJexa.
+            </p>
+          </div>
+
+          <span className="rounded-full bg-amber-500/10 px-3 py-1 text-sm text-amber-300">
+            {pendingApplications} pending applications
+          </span>
+        </header>
+
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <article
+            aria-disabled="true"
+            className={`${sectionCardClass} cursor-not-allowed opacity-75`}
+          >
+            <div className="space-y-3">
+              <span className="grid h-12 w-12 place-items-center rounded-xl border border-gold/25 bg-gold/10 text-gold">
+                <UserCheck className="h-6 w-6" />
+              </span>
+
+              <div>
+                <h3 className="text-lg font-semibold">All People</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  All registered customers, staff members and other
+                  account holders in one searchable directory.
+                </p>
+              </div>
+            </div>
+
+            <span className="mt-5 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground">
+              Coming in Stage 2
+            </span>
+          </article>
+
+          <button
+            type="button"
+            onClick={() => setStaffSection("directory")}
+            className={sectionCardClass}
+          >
+            <div className="space-y-3">
+              <span className="grid h-12 w-12 place-items-center rounded-xl border border-gold/25 bg-gold/10 text-gold">
+                <Users className="h-6 w-6" />
+              </span>
+
+              <div>
+                <h3 className="text-lg font-semibold">Staff & Roles</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  View existing staff identities, assigned roles
+                  and their central staff profiles.
+                </p>
+              </div>
+            </div>
+
+            <span className="mt-5 flex items-center gap-2 text-sm font-semibold text-gold">
+              Open Staff Directory
+              <ArrowRight className="h-4 w-4" />
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStaffSection("applications")}
+            className={sectionCardClass}
+          >
+            <div className="space-y-3">
+              <span className="grid h-12 w-12 place-items-center rounded-xl border border-gold/25 bg-gold/10 text-gold">
+                <Clock className="h-6 w-6" />
+              </span>
+
+              <div>
+                <h3 className="text-lg font-semibold">Applications</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Review new, pending, approved and rejected
+                  role applications using the existing review process.
+                </p>
+              </div>
+            </div>
+
+            <span className="mt-5 flex flex-wrap items-center gap-2 text-sm font-semibold text-gold">
+              Open Applications
+              <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs text-amber-300">
+                {pendingApplications} pending
+              </span>
+              <ArrowRight className="h-4 w-4" />
+            </span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!suppliersOnly && staffSection === "directory") {
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+              People & Accounts
+            </p>
+            <h2 className="mt-1 text-xl font-bold">Staff & Roles</h2>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => setStaffSection("home")}
+          >
+            <ChevronLeft className="mr-2 inline h-4 w-4" />
+            Back to People & Accounts
+          </button>
+        </div>
+
+        <StaffDirectory />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+            People & Accounts
+          </p>
           <h2 className="text-xl font-bold">
-            {suppliersOnly ? "Suppliers & partners" : "Staff & role approvals"}
+            {suppliersOnly ? "Suppliers & partners" : "Applications"}
           </h2>
 
           <p className="mt-1 text-sm text-muted-foreground">
@@ -1851,116 +1996,95 @@ function renderApplications(suppliersOnly = false) {
           </p>
         </div>
 
-        <span className="rounded-full bg-amber-500/10 px-3 py-1 text-sm text-amber-300">
-          {pendingApplications} pending
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-amber-500/10 px-3 py-1 text-sm text-amber-300">
+            {pendingApplications} pending
+          </span>
+
+          {!suppliersOnly && (
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => setStaffSection("home")}
+            >
+              <ChevronLeft className="mr-2 inline h-4 w-4" />
+              Back
+            </button>
+          )}
+        </div>
       </div>
 
-      {!suppliersOnly && (
-        <div className="flex flex-wrap gap-2 border-b border-border pb-3">
-          <button
-            type="button"
-            onClick={() => setStaffSection("applications")}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
-              staffSection === "applications"
-                ? "border border-gold bg-gold/10 text-gold"
-                : "border border-border text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Applications ({applications.length})
-          </button>
+      <div className="flex flex-wrap gap-2">
+        <input
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          placeholder="Search name, FJX ID, role or reference"
+          className="field flex-1"
+        />
 
-          <button
-            type="button"
-            onClick={() => setStaffSection("directory")}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
-              staffSection === "directory"
-                ? "border border-gold bg-gold/10 text-gold"
-                : "border border-border text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Staff Directory
-          </button>
-        </div>
-      )}
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="field w-auto"
+        >
+          <option value="all">All applications</option>
+          <option value="pending">Pending</option>
+          <option value="approved">Approved</option>
+          <option value="rejected">Rejected</option>
+        </select>
+      </div>
 
-      {!suppliersOnly && staffSection === "directory" ? (
-        <StaffDirectory />
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-2">
-            <input
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              placeholder="Search name, FJX ID, role or reference"
-              className="field flex-1"
-            />
+      {dossierState.status !== "ok" &&
+        dossierState.status !== "loading" &&
+        applications.length > 0 && (
+          <p className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            {dossierState.message}
+          </p>
+        )}
 
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="field w-auto"
-            >
-              <option value="all">All applications</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-            </select>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {visible.map((application) => (
+          <RoleApplicationCard
+            key={application.id}
+            application={application}
+            dossier={dossierFor(application, applicationDossiers)}
+            dossierState={dossierState}
+            onOpen={() => setOpenApplicationId(application.id)}
+          />
+        ))}
+
+        {!visible.length && (
+          <div className={`${panelClass} lg:col-span-2`}>
+            No applications found.
           </div>
+        )}
+      </div>
 
-          {dossierState.status !== "ok" &&
-            dossierState.status !== "loading" &&
-            applications.length > 0 && (
-              <p className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                {dossierState.message}
-              </p>
-            )}
-
-          <div className="grid gap-3 lg:grid-cols-2">
-            {visible.map((application) => (
-              <RoleApplicationCard
-                key={application.id}
-                application={application}
-                dossier={dossierFor(application, applicationDossiers)}
-                dossierState={dossierState}
-                onOpen={() => setOpenApplicationId(application.id)}
-              />
-            ))}
-
-            {!visible.length && (
-              <div className={`${panelClass} lg:col-span-2`}>
-                No applications found.
-              </div>
-            )}
-          </div>
-
-          {openApplication && (
-            <RoleApplicationDossier
-              application={openApplication}
-              dossier={dossierFor(openApplication, applicationDossiers)}
-              dossierState={dossierState}
-              currentUserId={user?.id ?? null}
-              reviewNote={reviewNotes[openApplication.id] ?? ""}
-              onReviewNoteChange={(value) =>
-                setReviewNotes((current) => ({
-                  ...current,
-                  [openApplication.id]: value,
-                }))
-              }
-              onReview={(status) =>
-                void reviewApplication(openApplication, status)
-              }
-              onClose={() => setOpenApplicationId(null)}
-            />
-          )}
-        </>
+      {openApplication && (
+        <RoleApplicationDossier
+          application={openApplication}
+          dossier={dossierFor(openApplication, applicationDossiers)}
+          dossierState={dossierState}
+          currentUserId={user?.id ?? null}
+          reviewNote={reviewNotes[openApplication.id] ?? ""}
+          onReviewNoteChange={(value) =>
+            setReviewNotes((current) => ({
+              ...current,
+              [openApplication.id]: value,
+            }))
+          }
+          onReview={(status) =>
+            void reviewApplication(openApplication, status)
+          }
+          onClose={() => setOpenApplicationId(null)}
+        />
       )}
     </div>
   );
 }
 
-  function renderMarketing() {
+ function renderMarketing() {
     return <div className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Marketing & banners</h2><p className="mt-1 text-sm text-muted-foreground">Manage published storefront banners. This does not create discount codes.</p></div><button className="btn btn-primary" type="button" onClick={() => { setBannerForm(emptyBannerForm); setEditingBannerId(null); setShowBannerForm(true); }}><Plus className="mr-2 h-4 w-4" />Add banner</button></div>{showBannerForm && <form onSubmit={saveBanner} className={`${panelClass} space-y-4`}><div className="grid gap-4 sm:grid-cols-2"><label className="grid gap-1 text-sm">Title *<input required className="field" value={bannerForm.title} onChange={(e) => updateBannerForm("title", e.target.value)} /></label><label className="grid gap-1 text-sm">Subtitle<input className="field" value={bannerForm.subtitle} onChange={(e) => updateBannerForm("subtitle", e.target.value)} /></label><label className="grid gap-1 text-sm">Image URL<input type="url" className="field" value={bannerForm.image_url} onChange={(e) => updateBannerForm("image_url", e.target.value)} /></label><label className="grid gap-1 text-sm">Display order<input type="number" min="0" step="1" className="field" value={bannerForm.sort_order} onChange={(e) => updateBannerForm("sort_order", e.target.value)} /></label><label className="grid gap-1 text-sm">Button text<input className="field" value={bannerForm.cta_text} onChange={(e) => updateBannerForm("cta_text", e.target.value)} /></label><label className="grid gap-1 text-sm">Button link<input className="field" value={bannerForm.cta_link} onChange={(e) => updateBannerForm("cta_link", e.target.value)} /></label></div><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={bannerForm.is_active} onChange={(e) => updateBannerForm("is_active", e.target.checked)} />Active banner</label><div className="flex gap-2"><button className="btn btn-primary" disabled={saving}>{saving ? "Saving…" : editingBannerId ? "Save banner" : "Create banner"}</button><button className={buttonClass} type="button" onClick={resetBannerForm}>Cancel</button></div></form>}<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{banners.map((banner) => <article key={banner.id} className={panelClass}>{banner.image_url && <img src={banner.image_url} alt="" className="mb-3 h-36 w-full rounded-xl object-cover" />}<h3 className="font-semibold">{banner.title}</h3><p className="mt-1 text-sm text-muted-foreground">{banner.subtitle || "No subtitle"}</p><p className="mt-2 text-xs">Order {banner.sort_order} · {banner.is_active ? "Active" : "Inactive"}</p><div className="mt-3 flex flex-wrap gap-2"><button className={buttonClass} type="button" onClick={() => startEditingBanner(banner)}>Edit</button><button className={buttonClass} type="button" onClick={() => void toggleBanner(banner)}>{banner.is_active ? "Deactivate" : "Activate"}</button><button className={buttonClass} type="button" onClick={() => void deleteBanner(banner)}>Delete</button></div></article>)}</div>{!banners.length && <div className={panelClass}>No banners yet. Add a banner to begin.</div>}</div>;
   }
 
