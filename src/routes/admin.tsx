@@ -43,6 +43,7 @@ import type { Tables } from "@/integrations/supabase/types";
 import { BRAND } from "@/lib/brand";
 import { AdminAiCopilot } from "@/components/admin/AdminAiCopilot";
 import { StaffDirectory } from "@/components/admin/StaffDirectory";
+import { AllPeopleDirectory } from "@/components/admin/AllPeopleDirectory";
 import { RoleApplicationCard, RoleApplicationDossier, applicationSearchText, type DossierState } from "@/components/admin/RoleApplicationDossier";
 import { dossierFor, loadRoleApplicationDossiers, type AdminApplicationDossier } from "@/lib/role-application-dossier";
 import { compressProductImage } from "@/lib/product-image";
@@ -380,7 +381,7 @@ const [loadingProductDrafts, setLoadingProductDrafts] =
   const [dossierState, setDossierState] = useState<DossierState>({ status: "loading" });
   const [openApplicationId, setOpenApplicationId] = useState<string | null>(null);
     const [staffSection, setStaffSection] = useState<
-    "home" | "directory" | "applications"
+    "home" | "allPeople" | "directory" | "applications"
   >("home");
     useEffect(() => {
     setStaffSection("home");
@@ -1873,10 +1874,32 @@ function renderApplications(suppliersOnly = false) {
         </header>
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <article
-            aria-disabled="true"
-            className={`${sectionCardClass} cursor-not-allowed opacity-75`}
+          
+          <button
+            type="button"
+            onClick={() => setStaffSection("allPeople")}
+            className={sectionCardClass}
           >
+            <div className="space-y-3">
+              <span className="grid h-12 w-12 place-items-center rounded-xl border border-gold/25 bg-gold/10 text-gold">
+                <UserCheck className="h-6 w-6" />
+              </span>
+
+              <div>
+                <h3 className="text-lg font-semibold">All People</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Search all registered customers, staff members and other
+                  account holders using their permanent FJX identities.
+                </p>
+              </div>
+            </div>
+
+            <span className="mt-5 flex items-center gap-2 text-sm font-semibold text-gold">
+              Open All People Directory
+              <ArrowRight className="h-4 w-4" />
+            </span>
+          </button>
+
             <div className="space-y-3">
               <span className="grid h-12 w-12 place-items-center rounded-xl border border-gold/25 bg-gold/10 text-gold">
                 <UserCheck className="h-6 w-6" />
@@ -1949,6 +1972,33 @@ function renderApplications(suppliersOnly = false) {
             </span>
           </button>
         </div>
+      </div>
+    );
+  }
+
+  
+  if (!suppliersOnly && staffSection === "allPeople") {
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+              People & Accounts
+            </p>
+            <h2 className="mt-1 text-xl font-bold">All People</h2>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => setStaffSection("home")}
+          >
+            <ChevronLeft className="mr-2 inline h-4 w-4" />
+            Back to People & Accounts
+          </button>
+        </div>
+
+        <AllPeopleDirectory />
       </div>
     );
   }
