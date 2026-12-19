@@ -42,6 +42,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { BRAND } from "@/lib/brand";
 import { AdminAiCopilot } from "@/components/admin/AdminAiCopilot";
+import { BannerStudio } from "@/components/admin/BannerStudio";
 import { StaffDirectory } from "@/components/admin/StaffDirectory";
 import { AllPeopleDirectory } from "@/components/admin/AllPeopleDirectory";
 import { PersonProfile } from "@/components/admin/PersonProfile";
@@ -75,6 +76,7 @@ export type AdminTab =
   | "staff"
   | "suppliers"
   | "marketing"
+  | "banner-studio"
   | "support"
   | "finance"
   | "intelligence";
@@ -92,6 +94,12 @@ const TABS: { id: AdminTab; label: string; icon: any; note: string }[] = [
   },
   { id: "suppliers", label: "Suppliers & Partners", icon: Truck, note: "Partner accounts" },
   { id: "marketing", label: "Marketing", icon: BadgePercent, note: "Banners & promos" },
+  {
+  id: "banner-studio",
+  label: "Banner Studio",
+  icon: ImagePlus,
+  note: "Creative banners & promotions",
+},
   { id: "support", label: "Support & Care", icon: Headset, note: "Customer inbox" },
   { id: "finance", label: "Finance & Wallets", icon: Wallet, note: "Revenue & rewards" },
   { id: "intelligence", label: "AI Intelligence", icon: BrainCircuit, note: "Insights & assistant" },
@@ -2880,6 +2888,7 @@ function renderApplications(suppliersOnly = false) {
       case "staff": return renderApplications();
       case "suppliers": return renderApplications(true);
       case "marketing": return renderMarketing();
+        case "banner-studio": return <BannerStudio />;
       case "support": return renderSupport();
       case "finance": return renderFinance();
       case "intelligence": return renderIntelligence();
