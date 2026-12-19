@@ -2064,34 +2064,6 @@ function renderApplications(suppliersOnly = false) {
       </div>
     );
   }
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">
-              People & Accounts
-            </p>
-            <h2 className="mt-1 text-xl font-bold">Staff & Roles</h2>
-          </div>
-
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={() => setStaffSection("home")}
-          >
-            <ChevronLeft className="mr-2 inline h-4 w-4" />
-            Back to People & Accounts
-          </button>
-        </div>
-
-        <StaffDirectory
-  onOpenPerson={(userId) => {
-    setSelectedPersonId(userId);
-    setStaffSection("personProfile");
-  }}
-/>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-5">
