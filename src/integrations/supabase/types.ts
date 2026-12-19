@@ -47,42 +47,65 @@ export type Database = {
       }
       banners: {
         Row: {
+          banner_type: string
           created_at: string
           cta_link: string | null
           cta_text: string | null
+          design_config: Json
+          ends_at: string | null
           id: string
           image_url: string | null
           is_active: boolean
+          product_id: string | null
           sort_order: number
+          starts_at: string | null
           subtitle: string | null
           title: string
           updated_at: string
         }
         Insert: {
+          banner_type?: string
           created_at?: string
           cta_link?: string | null
           cta_text?: string | null
+          design_config?: Json
+          ends_at?: string | null
           id?: string
           image_url?: string | null
           is_active?: boolean
+          product_id?: string | null
           sort_order?: number
+          starts_at?: string | null
           subtitle?: string | null
           title: string
           updated_at?: string
         }
         Update: {
+          banner_type?: string
           created_at?: string
           cta_link?: string | null
           cta_text?: string | null
+          design_config?: Json
+          ends_at?: string | null
           id?: string
           image_url?: string | null
           is_active?: boolean
+          product_id?: string | null
           sort_order?: number
+          starts_at?: string | null
           subtitle?: string | null
           title?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "banners_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       categories: {
         Row: {
