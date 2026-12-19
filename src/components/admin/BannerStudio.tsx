@@ -1,43 +1,117 @@
 
+import { useMemo, useState } from "react";
 import {
-  ArrowRight,
+  ArrowUpRight,
+  BadgePercent,
+  CheckCircle2,
   ImagePlus,
-  Megaphone,
   Package,
-  Palette,
+  Search,
   ShieldCheck,
   Sparkles,
-  CalendarClock,
 } from "lucide-react";
+import type { Tables } from "@/integrations/supabase/types";
 
-const studioStages = [
-  {
-    number: "01",
-    title: "Product promotions",
-    description:
-      "Select a published product and build a promotion using its existing product image and verified product information.",
-    detail: "Product selection · Stage 3",
-    icon: Package,
-  },
-  {
-    number: "02",
-    title: "Campaign banners",
-    description:
-      "Prepare campaign-focused banners with their own promotional message, visual layout and call to action.",
-    detail: "Campaign creation · Stage 4",
-    icon: Megaphone,
-  },
-  {
-    number: "03",
-    title: "Custom banners",
-    description:
-      "Create banners using independently uploaded campaign artwork and controlled image layouts.",
-    detail: "Custom artwork · Stage 5",
-    icon: ImagePlus,
-  },
-];
+type Product = Tables<"products">;
 
-export function BannerStudio() {
+type BannerStudioProps = {
+  products: Product[];
+  loading: boolean;
+  selectedProductId: string | null;
+  onSelectProduct: (productId: string) => void;
+  getImageUrl: (path: string) => string;
+  currency: (value: number) => string;
+};
+
+function getProductImages(product: Product): string[] {
+  const gallery = Array.isArray(product.gallery)
+    ? product.gallery.filter(
+        (item): item is string =>
+          typeof item === "string" && item.trim().length > 0,
+      )
+    : [];
+
+  const images = gallery.length
+    ? gallery
+    : product.image_url
+      ? [product.image_url]
+      : [];
+
+  return Array.from(new Set(images));
+}
+
+export function BannerStudio({
+  products,
+  loading,
+  selectedProductId,
+  onSelectProduct,
+  getImageUrl,
+  currency,
+}: BannerStudioProps) {
+  const [productSearch, setProductSearch] = useState("");
+
+  const eligibleProducts = useMemo(
+    () =>
+      products.filter((product) => {
+        return (
+          product.is_active &&
+          Number(product.stock) > 0 &&
+          getProductImages(product).length > 0
+        );
+      }),
+    [products],
+  );
+
+  const filteredProducts = useMemo(() => {
+    const query = productSearch.trim().toLowerCase();
+
+    if (!query) return eligibleProducts;
+
+    return eligibleProducts.filter((product) =>
+      [
+        product.name,
+        product.sku ?? "",
+        product.brand ?? "",
+      ].some((value) => value.toLowerCase().includes(query)),
+    );
+  }, [eligibleProducts, productSearch]);
+
+  const selectedProduct = eligibleProducts.find(
+    (product) => product.id === selectedProductId,
+  );
+
+  const selectedProductExists = products.some(
+    (product) => product.id === selectedProductId,
+  );
+
+  const selectedImages = selectedProduct
+    ? getProductImages(selectedProduct)
+    : [];
+
+  const primaryImage = selectedImages[0] ?? "";
+
+  const currentPrice = selectedProduct
+    ? Number(selectedProduct.price)
+    : 0;
+
+  const comparisonPrice =
+    selectedProduct?.compare_at_price == null
+      ? null
+      : Number(selectedProduct.compare_at_price);
+
+  const hasVerifiedDiscount =
+    comparisonPrice !== null &&
+    Number.isFinite(comparisonPrice) &&
+    Number.isFinite(currentPrice) &&
+    comparisonPrice > currentPrice &&
+    currentPrice >= 0;
+
+  const discountPercentage = hasVerifiedDiscount
+    ? Math.round(
+        ((comparisonPrice! - currentPrice) / comparisonPrice!) * 100,
+      )
+    : 0;
+
   return (
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-2xl border border-gold/30 bg-gradient-to-br from-gold/15 via-card to-card p-5 sm:p-8">
@@ -54,88 +128,215 @@ export function BannerStudio() {
           </h2>
 
           <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-            Create and organise professional storefront promotions in a
-            dedicated workspace. Product information, promotional artwork,
-            campaign messaging and publishing will be managed through
-            separate, controlled workflows.
+            Select an existing published product and prepare a clean
+            promotional preview using its original image and verified
+            pricing. Product descriptions are not copied into banners.
           </p>
 
           <div className="mt-6 flex flex-wrap gap-3">
             <div className="inline-flex items-center gap-2 rounded-xl border border-border bg-background/70 px-3 py-2 text-xs">
               <ShieldCheck className="h-4 w-4 text-emerald-500" />
-              Existing banners preserved
+              Original product data preserved
             </div>
             <div className="inline-flex items-center gap-2 rounded-xl border border-border bg-background/70 px-3 py-2 text-xs">
-              <Palette className="h-4 w-4 text-gold" />
-              Independent creative workspace
+              <BadgePercent className="h-4 w-4 text-gold" />
+              Discounts calculated from live prices
             </div>
           </div>
         </div>
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <div>
-          <h3 className="text-lg font-bold">Choose a banner workflow</h3>
+          <h3 className="text-lg font-bold">Product promotions</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Each banner type will have its own creation and management
-            process.
+            Choose an active product with available stock and at least
+            one existing product image.
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
-          {studioStages.map((stage) => {
-            const Icon = stage.icon;
+        <div className="surface space-y-4 rounded-2xl border p-4 sm:p-5">
+          <label className="block space-y-2">
+            <span className="text-sm font-semibold">Find a product</span>
+            <span className="relative block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={productSearch}
+                onChange={(event) => setProductSearch(event.target.value)}
+                placeholder="Search by product name, SKU or brand"
+                className="field w-full pl-10"
+              />
+            </span>
+          </label>
 
-            return (
-              <article
-                key={stage.number}
-                className="surface flex h-full flex-col rounded-2xl border p-5"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-bold tracking-widest text-gold">
-                    WORKFLOW {stage.number}
-                  </span>
-                  <span className="grid h-11 w-11 place-items-center rounded-xl border border-gold/25 bg-gold/10 text-gold">
-                    <Icon className="h-5 w-5" />
-                  </span>
+          {loading ? (
+            <div className="rounded-xl border border-border p-5 text-sm text-muted-foreground">
+              Loading products…
+            </div>
+          ) : (
+            <>
+              <label className="block space-y-2">
+                <span className="text-sm font-semibold">
+                  Select product
+                </span>
+                <select
+                  value={selectedProductId ?? ""}
+                  onChange={(event) => {
+                    if (event.target.value) {
+                      onSelectProduct(event.target.value);
+                    }
+                  }}
+                  className="field w-full"
+                >
+                  <option value="">Choose a product…</option>
+                  {filteredProducts.map((product) => (
+                    <option key={product.id} value={product.id}>
+                      {product.name}
+                      {product.sku ? ` · ${product.sku}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <p className="text-xs text-muted-foreground">
+                {filteredProducts.length} eligible product
+                {filteredProducts.length === 1 ? "" : "s"} available
+              </p>
+
+              {eligibleProducts.length === 0 && (
+                <div className="rounded-xl border border-border p-4 text-sm text-muted-foreground">
+                  No eligible products are currently available. Products
+                  must be published, in stock and have an image.
                 </div>
+              )}
 
-                <h4 className="mt-5 text-lg font-bold">{stage.title}</h4>
-
-                <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">
-                  {stage.description}
-                </p>
-
-                <div className="mt-5 flex items-center gap-2 border-t border-border pt-4 text-xs font-semibold text-gold">
-                  <span>{stage.detail}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </div>
-              </article>
-            );
-          })}
+              {eligibleProducts.length > 0 &&
+                filteredProducts.length === 0 && (
+                  <div className="rounded-xl border border-border p-4 text-sm text-muted-foreground">
+                    No eligible products match that search.
+                  </div>
+                )}
+            </>
+          )}
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
+      {selectedProductId &&
+        !selectedProduct &&
+        selectedProductExists && (
+          <div
+            role="alert"
+            className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm"
+          >
+            This product is no longer eligible for promotion. It may be
+            unpublished, out of stock or missing an image. Choose another
+            eligible product.
+          </div>
+        )}
+
+      {selectedProduct && primaryImage && (
+        <section className="space-y-4">
+          <div>
+            <h3 className="text-lg font-bold">Promotion preview</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              This is a preview only. Nothing has been saved or published.
+            </p>
+          </div>
+
+          <article className="overflow-hidden rounded-2xl border border-gold/30 bg-card">
+            <div className="grid md:grid-cols-2">
+              <div className="relative flex min-h-64 items-center justify-center bg-muted/40 p-6 sm:p-8">
+                <img
+                  src={getImageUrl(primaryImage)}
+                  alt={selectedProduct.name}
+                  className="max-h-80 w-full object-contain"
+                />
+
+                {hasVerifiedDiscount && (
+                  <span className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-full bg-gold px-3 py-2 text-sm font-bold text-black shadow-lg">
+                    <BadgePercent className="h-4 w-4" />
+                    {discountPercentage}% OFF
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-col justify-center p-6 sm:p-8">
+                <span className="text-xs font-bold uppercase tracking-[0.18em] text-gold">
+                  Product promotion
+                </span>
+
+                <h4 className="mt-3 text-2xl font-bold sm:text-3xl">
+                  {selectedProduct.name}
+                </h4>
+
+                {selectedProduct.sku && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    SKU: {selectedProduct.sku}
+                  </p>
+                )}
+
+                <div className="mt-5 flex flex-wrap items-baseline gap-3">
+                  <span className="text-2xl font-bold text-gold">
+                    {currency(currentPrice)}
+                  </span>
+
+                  {hasVerifiedDiscount && (
+                    <span className="text-base text-muted-foreground line-through">
+                      {currency(comparisonPrice!)}
+                    </span>
+                  )}
+                </div>
+
+                {hasVerifiedDiscount && (
+                  <p className="mt-2 text-sm font-semibold text-emerald-500">
+                    Save {currency(comparisonPrice! - currentPrice)}
+                  </p>
+                )}
+
+                <a
+                  href={`/product/${selectedProduct.id}`}
+                  className="btn btn-primary mt-6 inline-flex w-fit items-center gap-2"
+                >
+                  Shop Now
+                  <ArrowUpRight className="h-4 w-4" />
+                </a>
+
+                <p className="mt-4 text-xs leading-5 text-muted-foreground">
+                  The button points directly to this product's existing
+                  storefront page. Product pricing and availability remain
+                  controlled by the original product record.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3 text-xs text-muted-foreground">
+              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+              Original product image and verified product pricing
+            </div>
+          </article>
+        </section>
+      )}
+
+      <section className="grid gap-4 md:grid-cols-2">
         <article className="surface rounded-2xl border p-5">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-gold/10 text-gold">
-              <CalendarClock className="h-5 w-5" />
+              <ImagePlus className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="font-bold">Campaign scheduling</h3>
+              <h3 className="font-bold">Campaign and custom banners</h3>
               <p className="text-xs text-muted-foreground">
-                Planned publishing controls
+                Separate creative workflows
               </p>
             </div>
           </div>
 
           <p className="mt-4 text-sm leading-6 text-muted-foreground">
-            Future campaign controls will support start and end dates,
-            activation status and organised publishing.
+            Independent campaign messaging and custom artwork will be
+            connected in their approved stages.
           </p>
           <span className="mt-4 inline-flex rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground">
-            Planned · Stage 6
+            Planned · Later stages
           </span>
         </article>
 
@@ -153,9 +354,9 @@ export function BannerStudio() {
           </div>
 
           <p className="mt-4 text-sm leading-6 text-muted-foreground">
-            AI will help suggest promotional headlines, short messages and
-            layout ideas. It will not invent product prices, discounts or
-            product information.
+            AI will help suggest promotional headlines and short messages.
+            It will not invent product prices, discounts or product
+            information.
           </p>
           <span className="mt-4 inline-flex rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground">
             Planned · Stage 4
@@ -164,13 +365,14 @@ export function BannerStudio() {
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-5">
-        <h3 className="font-bold">Workspace status</h3>
+        <div className="flex items-center gap-2">
+          <Package className="h-5 w-5 text-gold" />
+          <h3 className="font-bold">Preview-only workspace</h3>
+        </div>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          The Banner Studio workspace is now established. Its creation,
-          preview, upload and publishing workflows will be connected in
-          their approved implementation stages. Your existing Marketing
-          &amp; Banners module remains available for current banner
-          management.
+          Product selection and verified promotional previews are now
+          connected. Saving, publishing, scheduling, uploads and public
+          carousel integration remain separate approved stages.
         </p>
       </section>
     </div>
