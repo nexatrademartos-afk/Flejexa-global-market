@@ -445,6 +445,11 @@ export function PersonProfile({
                           <dd>{formatDate(stringValue(application.reviewed_at))}</dd>
                         </div>
                       </dl>
+                                        {applicationId && (
+                        <ApplicationReviewHistory
+                          applicationId={applicationId}
+                        />
+                      )}
                     </article>
                   );
                 })}
@@ -479,9 +484,6 @@ export function PersonProfile({
                 </dd>
               </div>
             </dl>
-            {applicationId && (
-  <ApplicationReviewHistory applicationId={applicationId} />
-)}
           </section>
 
           <p className="text-xs text-muted-foreground">
