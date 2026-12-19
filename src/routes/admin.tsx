@@ -2043,7 +2043,12 @@ function renderApplications(suppliersOnly = false) {
           </button>
         </div>
 
-        <StaffDirectory />
+        <StaffDirectory
+  onOpenPerson={(userId) => {
+    setSelectedPersonId(userId);
+    setStaffSection("personProfile");
+  }}
+/>
       </div>
     );
   }
