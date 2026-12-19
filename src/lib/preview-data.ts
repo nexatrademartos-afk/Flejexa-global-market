@@ -65,6 +65,8 @@ export interface StoreBanner {
   title: string;
   subtitle: string | null;
   image_url: string | null;
+  cta_text: string | null;
+  cta_link: string | null;
   sort_order: number;
 }
 
@@ -224,7 +226,7 @@ async function fetchLiveStoreCatalogue(): Promise<StoreCatalogue> {
 
     supabase
       .from("banners")
-      .select("id,title,subtitle,image_url,sort_order")
+      .select("id,title,subtitle,image_url,cta_text,cta_link,sort_order")
       .eq("is_active", true)
       .order("sort_order", { ascending: true }),
   ]);
