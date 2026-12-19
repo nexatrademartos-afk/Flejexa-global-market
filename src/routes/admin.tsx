@@ -327,6 +327,8 @@ export function AdminPage({
   const [checking, setChecking] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
+  const [bannerStudioProductId, setBannerStudioProductId] =
+  useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -419,8 +421,15 @@ const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
     setLoadingModule(true);
     setModuleError("");
     try {
-      if (tab === "products" || tab === "catalogue" || tab === "inventory" || tab === "intelligence" || tab === "finance") {
-        await loadProducts();
+      if (
+  tab === "products" ||
+  tab === "catalogue" ||
+  tab === "inventory" ||
+  tab === "intelligence" ||
+  tab === "finance" ||
+  tab === "banner-studio"
+) {
+  await loadProducts();
       }
       if (tab === "orders" || tab === "finance" || tab === "intelligence") {
         const { data, error } = await supabase.from("orders").select("*").order("created_at", { ascending: false }).limit(500);
@@ -2854,26 +2863,30 @@ function renderApplications(suppliersOnly = false) {
   type="button"
   className={buttonClass}
   disabled={!product.is_active || product.stock <= 0}
+  <button
+  type="button"
+  className={buttonClass}
+  disabled={
+    !product.is_active ||
+    product.stock <= 0 ||
+    (
+      !(
+        Array.isArray(product.gallery) &&
+        product.gallery.some(
+          (item) => typeof item === "string" && item.trim().length > 0,
+        )
+      ) &&
+      !product.image_url
+    )
+  }
   onClick={() => {
-    setBannerForm({
-      ...emptyBannerForm,
-      title: product.name,
-      subtitle: product.description ?? "",
-      image_url: images[0] ? getProductImageUrl(images[0]) : "",
-      cta_text: "Shop Now",
-      cta_link: `/product/${product.id}`,
-      is_active: true,
-      sort_order: "0",
-    });
-    setEditingBannerId(null);
-    setShowBannerForm(true);
-    setTab("marketing");
+    setBannerStudioProductId(product.id);
+    setTab("banner-studio");
   }}
 >
   <ImagePlus className="mr-1 h-4 w-4" />
-  Add to Banner
-</button><button type="button" className={buttonClass} onClick={() => void toggleProduct(product, "is_active")}>{product.is_active ? "Unpublish" : "Publish"}</button><button type="button" className={buttonClass} onClick={() => void deleteProduct(product)}>Delete</button></div></div></article>; })}</div>}{!filteredProducts.length && !loadingProducts && <div className={panelClass}>No products match the current filters.</div>}
-            {previewProduct && <ProductPreview product={previewProduct} index={previewImageIndex} setIndex={setPreviewImageIndex} onClose={() => setPreviewProduct(null)} onEdit={() => { startEditing(previewProduct); setPreviewProduct(null); }} currency={currency} />}
+  Add to Banner Studio
+</button>
     </div>
   );
   }
@@ -2888,7 +2901,17 @@ function renderApplications(suppliersOnly = false) {
       case "staff": return renderApplications();
       case "suppliers": return renderApplications(true);
       case "marketing": return renderMarketing();
-        case "banner-studio": return <BannerStudio />;
+      case "banner-studio":
+  return (
+    <BannerStudio
+      products={products}
+      loading={loadingProducts}
+      selectedProductId={bannerStudioProductId}
+      onSelectProduct={setBannerStudioProductId}
+      getImageUrl={getProductImageUrl}
+      currency={currency}
+    />
+  );
       case "support": return renderSupport();
       case "finance": return renderFinance();
       case "intelligence": return renderIntelligence();
