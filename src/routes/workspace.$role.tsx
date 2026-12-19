@@ -129,11 +129,12 @@ const ADMIN_SERVICES = [
   },
   {
     id: "staff",
-    name: "Staff & Approvals",
-    description: "Eligible staff accounts, applications and access.",
+    name: "People & Accounts",
+    description: "People, identities, staff roles and applications.",
     icon: Users,
     live: true,
-    keywords: "staff accounts roles permissions applications approvals suspend",
+    keywords:
+      "people accounts customers staff workers identities FJX roles applications directory",
     tab: "staff",
   },
   {
