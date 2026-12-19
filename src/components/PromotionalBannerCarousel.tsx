@@ -96,6 +96,14 @@ export function PromotionalBannerCarousel({ banners }: Props) {
                     {banner.subtitle}
                   </p>
                 )}
+                {banner.cta_link && (
+  <a
+    href={banner.cta_link}
+    className="mt-3 inline-flex items-center rounded-lg bg-gold px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-gold/90"
+  >
+    {banner.cta_text?.trim() || "Shop Now"}
+  </a>
+)}
               </div>
             </div>
           </article>
