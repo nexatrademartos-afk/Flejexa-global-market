@@ -1900,25 +1900,6 @@ function renderApplications(suppliersOnly = false) {
             </span>
           </button>
 
-            <div className="space-y-3">
-              <span className="grid h-12 w-12 place-items-center rounded-xl border border-gold/25 bg-gold/10 text-gold">
-                <UserCheck className="h-6 w-6" />
-              </span>
-
-              <div>
-                <h3 className="text-lg font-semibold">All People</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  All registered customers, staff members and other
-                  account holders in one searchable directory.
-                </p>
-              </div>
-            </div>
-
-            <span className="mt-5 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground">
-              Coming in Stage 2
-            </span>
-          </article>
-
           <button
             type="button"
             onClick={() => setStaffSection("directory")}
