@@ -2858,36 +2858,143 @@ function renderApplications(suppliersOnly = false) {
         </form>
       )}
  
-      <div className="flex flex-wrap gap-2"><input className="field min-w-56 flex-1" value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search products or SKU" /><select className="field w-auto" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="all">All products</option><option value="published">Published</option><option value="draft">Unpublished</option><option value="low-stock">Low stock</option><option value="out-of-stock">Out of stock</option></select><button className={buttonClass} type="button" onClick={() => void loadProducts()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</button></div>
-      {loadingProducts || loadingModule ? <div className={panelClass}>Loading products…</div> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{filteredProducts.map((product) => { const gallery = Array.isArray(product.gallery) ? product.gallery.filter((item): item is string => typeof item === "string") : []; const images = gallery.length ? gallery : product.image_url ? [product.image_url] : []; return <article key={product.id} className="surface overflow-hidden rounded-2xl border"><button type="button" className="block aspect-[4/3] w-full bg-muted" onClick={() => { setPreviewProduct(product); setPreviewImageIndex(0); }}>{images[0] ? <img src={getProductImageUrl(images[0])} alt={product.name} className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center"><Package className="h-12 w-12 text-muted-foreground" /></span>}</button><div className="space-y-2 p-4"><div className="flex items-start justify-between gap-2"><h3 className="font-semibold">{product.name}</h3><span className={`rounded-full px-2 py-1 text-xs ${product.is_active ? "bg-emerald-500/10 text-emerald-400" : "bg-muted text-muted-foreground"}`}>{product.is_active ? "Published" : "Draft"}</span></div><p className="text-lg font-bold text-gold">{currency(Number(product.price))}</p><p className="text-xs text-muted-foreground">Stock {product.stock} · {images.length} image(s){product.sku ? ` · ${product.sku}` : ""}</p><div className="flex flex-wrap gap-2 pt-2"><button type="button" className={buttonClass} onClick={() => startEditing(product)}Edit</button>
-  <button
-  type="button"
-  className={buttonClass}
-  disabled={
-    !product.is_active ||
-    product.stock <= 0 ||
-    (
-      !(
-        Array.isArray(product.gallery) &&
-        product.gallery.some(
-          (item) => typeof item === "string" && item.trim().length > 0,
-        )
-      ) &&
-      !product.image_url
-    )
-  }
-  onClick={() => {
-    setBannerStudioProductId(product.id);
-    setTab("banner-studio");
-  }}
->
-  <ImagePlus className="mr-1 h-4 w-4" />
-  Add to Banner Studio
-</button>
+      
+      <div className="flex flex-wrap gap-2">
+        <input
+          className="field min-w-56 flex-1"
+          value={searchText}
+          onChange={(event) => setSearchText(event.target.value)}
+          placeholder="Search products or SKU"
+        />
+
+        <select
+          className="field w-auto"
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)}
+        >
+          <option value="all">All products</option>
+          <option value="published">Published</option>
+          <option value="draft">Unpublished</option>
+          <option value="low-stock">Low stock</option>
+          <option value="out-of-stock">Out of stock</option>
+        </select>
+
+        <button
+          className={buttonClass}
+          type="button"
+          onClick={() => void loadProducts()}
+        >
+          <RefreshCw className="mr-2 h-4 w-4" />
+          Refresh
+        </button>
+      </div>
+
+      {loadingProducts || loadingModule ? (
+        <div className={panelClass}>Loading products…</div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredProducts.map((product) => {
+            const gallery = Array.isArray(product.gallery)
+              ? product.gallery.filter(
+                  (item): item is string =>
+                    typeof item === "string" && item.trim().length > 0,
+                )
+              : [];
+
+            const images = gallery.length
+              ? gallery
+              : product.image_url
+                ? [product.image_url]
+                : [];
+
+            const hasProductImage = images.length > 0;
+
+            const canAddToBanner =
+              product.is_active &&
+              product.stock > 0 &&
+              hasProductImage;
+
+            return (
+              <article
+                key={product.id}
+                className="surface overflow-hidden rounded-2xl border"
+              >
+                <button
+                  type="button"
+                  className="block aspect-[4/3] w-full bg-muted"
+                  onClick={() => {
+                    setPreviewProduct(product);
+                    setPreviewImageIndex(0);
+                  }}
+                >
+                  {images[0] ? (
+                    <img
+                      src={getProductImageUrl(images[0])}
+                      alt={product.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="grid h-full place-items-center">
+                      <Package className="h-12 w-12 text-muted-foreground" />
+                    </span>
+                  )}
+                </button>
+
+                <div className="space-y-2 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-semibold">{product.name}</h3>
+
+                    <span
+                      className={`rounded-full px-2 py-1 text-xs ${
+                        product.is_active
+                          ? "bg-emerald-500/10 text-emerald-400"
+                          : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {product.is_active ? "Published" : "Draft"}
+                    </span>
+                  </div>
+
+                  <p className="text-lg font-bold text-gold">
+                    {currency(Number(product.price))}
+                  </p>
+
+                  <p className="text-xs text-muted-foreground">
+                    Stock {product.stock} · {images.length} image(s)
+                    {product.sku ? ` · ${product.sku}` : ""}
+                  </p>
+
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <button
+                      type="button"
+                      className={buttonClass}
+                      onClick={() => startEditing(product)}
+                    >
+                      Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      className={buttonClass}
+                      disabled={!canAddToBanner}
+                      onClick={() => {
+                        setBannerStudioProductId(product.id);
+                        setTab("banner-studio");
+                      }}
+                    >
+                      <ImagePlus className="mr-1 h-4 w-4" />
+                      Add to Banner Studio
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
-  }
-
+}
   function renderModule() {
     if (loadingModule) return <div className={panelClass}>Loading {activeTabData.label.toLowerCase()}…</div>;
     switch (activeTab) {
