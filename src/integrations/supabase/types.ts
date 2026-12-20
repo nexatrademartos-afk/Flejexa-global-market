@@ -45,8 +45,10 @@ export type Database = {
   }
   Relationships: []
       }
-      banners: {
+            banners: {
         Row: {
+          approved_at: string | null
+          approved_by: string | null
           banner_type: string
           created_at: string
           cta_link: string | null
@@ -56,13 +58,70 @@ export type Database = {
           id: string
           image_url: string | null
           is_active: boolean
+          mobile_image_url: string | null
           product_id: string | null
           sort_order: number
+          source_image_url: string | null
           starts_at: string | null
           subtitle: string | null
           title: string
           updated_at: string
+          workflow_status: string
         }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          banner_type?: string
+          created_at?: string
+          cta_link?: string | null
+          cta_text?: string | null
+          design_config?: Json
+          ends_at?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          mobile_image_url?: string | null
+          product_id?: string | null
+          sort_order?: number
+          source_image_url?: string | null
+          starts_at?: string | null
+          subtitle?: string | null
+          title: string
+          updated_at?: string
+          workflow_status?: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          banner_type?: string
+          created_at?: string
+          cta_link?: string | null
+          cta_text?: string | null
+          design_config?: Json
+          ends_at?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          mobile_image_url?: string | null
+          product_id?: string | null
+          sort_order?: number
+          source_image_url?: string | null
+          starts_at?: string | null
+          subtitle?: string | null
+          title?: string
+          updated_at?: string
+          workflow_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "banners_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+            }
         Insert: {
           banner_type?: string
           created_at?: string
