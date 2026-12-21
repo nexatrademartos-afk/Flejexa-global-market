@@ -571,9 +571,6 @@ useEffect(() => {
       )
     : 0;
 
-  const activeLayout =
-    manualLayout ?? aiDesign?.layout_id ?? "product-left";
-
   function handleProductSelection(productId: string) {
     setAiDesign(null);
     setSelectedTemplate("product-left");
@@ -797,6 +794,7 @@ const bannerMarkup = useMemo(() => {
   </p>
 </section>
 
+        <section className="space-y-4">
         <div className="surface space-y-4 rounded-2xl border p-4 sm:p-5">
           <label className="block space-y-2">
             <span className="text-sm font-semibold">Find a product</span>
@@ -970,40 +968,6 @@ const bannerMarkup = useMemo(() => {
               </div>
             )}
           </section>
-
-          <section className="space-y-4">
-            <div>
-              <h3 className="text-lg font-bold">Promotion preview</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Review the design before any future saving or publishing.
-                Nothing is saved by this step.
-              </p>
-            </div>
-
-            {aiDesign && (
-              <div className="surface space-y-3 rounded-2xl border p-4">
-                <div>
-                  <h4 className="text-sm font-semibold">
-                    Choose your banner layout
-                  </h4>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    AI chooses the starting layout. You can override it.
-                  </p>
-                </div>
-
-                <select
-                  value={activeLayout}
-                  onChange={(event) =>
-                    setManualLayout(event.target.value as LayoutId)
-                  }
-                  className="field w-full"
-                >
-                  {LAYOUT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
 
                 {manualLayout && (
                   <button
